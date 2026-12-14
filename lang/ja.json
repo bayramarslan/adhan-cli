@@ -1,0 +1,51 @@
+{
+  "name": "日本語",
+  "code": "ja",
+  "menu": {
+    "settings": "設定メニュー:",
+    "region": "🌍 場所",
+    "timezone_sync": "🕰️ タイムゾーン同期",
+    "language": "🌐 言語",
+    "method": "🕌 計算方法",
+    "prayer_times": "🕐 礼拝時間",
+    "show_settings": "📋 現在の設定を表示",
+    "exit": "🔙 終了"
+  },
+  "prayers": {
+    "fajr": "ファジュル",
+    "sunrise": "日の出",
+    "dhuhr": "ズフル",
+    "asr": "アスル",
+    "maghrib": "マグリブ",
+    "isha": "イシャー"
+  },
+  "messages": {
+    "location_updated": "✓ 場所を更新しました: {}, {}, {}",
+    "language_updated": "✓ 言語を更新しました。",
+    "method_updated": "✓ 計算方法を更新しました。",
+    "current_settings": "📋 現在の設定:",
+    "location_label": "🌍 場所: {}, {}, {}",
+    "language_label": "🌐 言語: {}",
+    "method_label": "🕌 計算方法: {}",
+    "timezone_label": "🕐 タイムゾーン: {}",
+    "loading_countries": "国を読み込んでいます...",
+    "loading_cities": "都市を読み込んでいます...",
+    "loading_districts": "地区を読み込んでいます...",
+    "select_country": "国を選択してください (Ctrl+Cで終了):",
+    "select_city": "都市を選択してください (Ctrl+Cで終了):",
+    "select_district": "地区を選択してください (Ctrl+Cで終了):",
+    "select_language": "言語を選択してください:",
+    "select_method": "計算方法を選択してください:",
+    "network_error": "インターネット接続エラー。接続を確認してください。",
+    "resolving_timezone": "タイムゾーンを解決中...",
+    "timezone_updated": "✓ タイムゾーンを更新しました: {}",
+    "prayer_times_header": "🕌 礼拝時間",
+    "time_label": "時刻"
+  },
+  "time": {
+    "seconds_left": "あと{}秒",
+    "minutes_left": "あと{}分",
+    "hours_left": "あと{}時",
+    "hours_minutes_left": "あと{}時{}分"
+  }
+}

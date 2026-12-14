@@ -1,0 +1,51 @@
+{
+  "name": "Kurdî",
+  "code": "ku",
+  "menu": {
+    "settings": "Menuya mîhengan:",
+    "region": "🌍 Cih",
+    "timezone_sync": "🕰️ Hevdemkirina demjimêrê",
+    "language": "🌐 Ziman",
+    "method": "🕌 Rêbaza hesabkirinê",
+    "prayer_times": "🕐 Demên nimêjê",
+    "show_settings": "📋 Mîhengên heyî nîşan bide",
+    "exit": "🔙 Derkeve"
+  },
+  "prayers": {
+    "fajr": "Fecir",
+    "sunrise": "Rojhilat",
+    "dhuhr": "Nîvro",
+    "asr": "Îsar",
+    "maghrib": "Êvar",
+    "isha": "Şev"
+  },
+  "messages": {
+    "location_updated": "✓ Cih hat nûkirin: {}, {}, {}",
+    "language_updated": "✓ Ziman hat nûkirin.",
+    "method_updated": "✓ Rêbaza hesabkirinê hat nûkirin.",
+    "current_settings": "📋 Mîhengên heyî:",
+    "location_label": "🌍 Cih: {}, {}, {}",
+    "language_label": "🌐 Ziman: {}",
+    "method_label": "🕌 Rêbaza hesabkirinê: {}",
+    "timezone_label": "🕐 Herêma demê: {}",
+    "loading_countries": "Welat tên barkirin...",
+    "loading_cities": "Bajar tên barkirin...",
+    "loading_districts": "Navçeyên tên barkirin...",
+    "select_country": "Welat hilbijêre (Ctrl+C ji bo derketinê):",
+    "select_city": "Bajar hilbijêre (Ctrl+C ji bo derketinê):",
+    "select_district": "Navçe hilbijêre (Ctrl+C ji bo derketinê):",
+    "select_language": "Ziman hilbijêre:",
+    "select_method": "Rêbaza hesabkirinê hilbijêre:",
+    "network_error": "Di girêdana înternetê de çewtî çêbû. Ji kerema xwe girêdana xwe kontrol bike.",
+    "resolving_timezone": "Demjimêr tê diyarkirin...",
+    "timezone_updated": "✓ Demjimêr hat nûkirin: {}",
+    "prayer_times_header": "🕌 Demên nimêjê",
+    "time_label": "Dem"
+  },
+  "time": {
+    "seconds_left": "{} sn sonra",
+    "minutes_left": "{} dq sonra",
+    "hours_left": "{} saet sonra",
+    "hours_minutes_left": "{} saet {} dq sonra"
+  }
+}

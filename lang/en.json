@@ -1,0 +1,51 @@
+{
+  "name": "English",
+  "code": "en",
+  "menu": {
+    "settings": "Settings menu:",
+    "region": "🌍 Region",
+    "timezone_sync": "🕰️ Timezone Sync",
+    "language": "🌐 Language",
+    "method": "🕌 Calculation Method",
+    "prayer_times": "🕐 Prayer Times",
+    "show_settings": "📋 Show Current Settings",
+    "exit": "🔙 Exit"
+  },
+  "prayers": {
+    "fajr": "Fajr",
+    "sunrise": "Sunrise",
+    "dhuhr": "Dhuhr",
+    "asr": "Asr",
+    "maghrib": "Maghrib",
+    "isha": "Isha"
+  },
+  "messages": {
+    "location_updated": "✓ Location updated: {}, {}, {}",
+    "language_updated": "✓ Language setting updated.",
+    "method_updated": "✓ Calculation method updated.",
+    "current_settings": "📋 Current Settings:",
+    "location_label": "🌍 Location: {}, {}, {}",
+    "language_label": "🌐 Language: {}",
+    "method_label": "🕌 Calculation Method: {}",
+    "timezone_label": "🕐 Timezone: {}",
+    "loading_countries": "Loading countries...",
+    "loading_cities": "Loading cities...",
+    "loading_districts": "Loading districts...",
+    "select_country": "Select country (Ctrl+C to exit):",
+    "select_city": "Select city (Ctrl+C to exit):",
+    "select_district": "Select district (Ctrl+C to exit):",
+    "select_language": "Select language:",
+    "select_method": "Select calculation method:",
+    "network_error": "Network connection error. Please check your connection.",
+    "resolving_timezone": "Resolving timezone...",
+    "timezone_updated": "✓ Timezone updated: {}",
+    "prayer_times_header": "🕌 Prayer Times",
+    "time_label": "Time"
+  },
+  "time": {
+    "seconds_left": "in {} sec",
+    "minutes_left": "in {} min",
+    "hours_left": "in {} hr",
+    "hours_minutes_left": "in {} hr {} min"
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "name": "العربية",
+  "code": "ar",
+  "menu": {
+    "settings": "قائمة الإعدادات:",
+    "region": "🌍 الموقع",
+    "timezone_sync": "🕰️ مزامنة المنطقة الزمنية",
+    "language": "🌐 اللغة",
+    "method": "🕌 طريقة الحساب",
+    "prayer_times": "🕐 أوقات الصلاة",
+    "show_settings": "📋 عرض الإعدادات الحالية",
+    "exit": "🔙 خروج"
+  },
+  "prayers": {
+    "fajr": "الفجر",
+    "sunrise": "الشروق",
+    "dhuhr": "الظهر",
+    "asr": "العصر",
+    "maghrib": "المغرب",
+    "isha": "العشاء"
+  },
+  "messages": {
+    "location_updated": "✓ تم تحديث الموقع: {}, {}, {}",
+    "language_updated": "✓ تم تحديث اللغة.",
+    "method_updated": "✓ تم تحديث طريقة الحساب.",
+    "current_settings": "📋 الإعدادات الحالية:",
+    "location_label": "🌍 الموقع: {}, {}, {}",
+    "language_label": "🌐 اللغة: {}",
+    "method_label": "🕌 طريقة الحساب: {}",
+    "timezone_label": "🕐 المنطقة الزمنية: {}",
+    "loading_countries": "جارٍ تحميل الدول...",
+    "loading_cities": "جارٍ تحميل المدن...",
+    "loading_districts": "جارٍ تحميل المناطق...",
+    "select_country": "اختر الدولة (Ctrl+C للخروج):",
+    "select_city": "اختر المدينة (Ctrl+C للخروج):",
+    "select_district": "اختر المنطقة (Ctrl+C للخروج):",
+    "select_language": "اختر اللغة:",
+    "select_method": "اختر طريقة الحساب:",
+    "network_error": "حدث خطأ في الاتصال بالإنترنت. يرجى التحقق من اتصالك.",
+    "resolving_timezone": "جارٍ تحديد المنطقة الزمنية...",
+    "timezone_updated": "✓ تم تحديث المنطقة الزمنية: {}",
+    "prayer_times_header": "🕌 أوقات الصلاة",
+    "time_label": "الوقت"
+  },
+  "time": {
+    "seconds_left": "بعد {} ث",
+    "minutes_left": "بعد {} د",
+    "hours_left": "بعد {} س",
+    "hours_minutes_left": "بعد {} س {} د"
+  }
+}

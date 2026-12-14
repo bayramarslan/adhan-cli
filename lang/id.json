@@ -1,0 +1,51 @@
+{
+  "name": "Bahasa Indonesia",
+  "code": "id",
+  "menu": {
+    "settings": "Menu pengaturan:",
+    "region": "🌍 Lokasi",
+    "timezone_sync": "🕰️ Sinkronkan zona waktu",
+    "language": "🌐 Bahasa",
+    "method": "🕌 Metode perhitungan",
+    "prayer_times": "🕐 Waktu salat",
+    "show_settings": "📋 Tampilkan pengaturan saat ini",
+    "exit": "🔙 Keluar"
+  },
+  "prayers": {
+    "fajr": "Subuh",
+    "sunrise": "Matahari terbit",
+    "dhuhr": "Zuhur",
+    "asr": "Asar",
+    "maghrib": "Magrib",
+    "isha": "Isya"
+  },
+  "messages": {
+    "location_updated": "✓ Lokasi diperbarui: {}, {}, {}",
+    "language_updated": "✓ Bahasa diperbarui.",
+    "method_updated": "✓ Metode perhitungan diperbarui.",
+    "current_settings": "📋 Pengaturan saat ini:",
+    "location_label": "🌍 Lokasi: {}, {}, {}",
+    "language_label": "🌐 Bahasa: {}",
+    "method_label": "🕌 Metode perhitungan: {}",
+    "timezone_label": "🕐 Zona waktu: {}",
+    "loading_countries": "Memuat negara...",
+    "loading_cities": "Memuat kota...",
+    "loading_districts": "Memuat distrik...",
+    "select_country": "Pilih negara (Ctrl+C untuk keluar):",
+    "select_city": "Pilih kota (Ctrl+C untuk keluar):",
+    "select_district": "Pilih distrik (Ctrl+C untuk keluar):",
+    "select_language": "Pilih bahasa:",
+    "select_method": "Pilih metode perhitungan:",
+    "network_error": "Kesalahan koneksi internet. Periksa koneksi Anda.",
+    "resolving_timezone": "Menentukan zona waktu...",
+    "timezone_updated": "✓ Zona waktu diperbarui: {}",
+    "prayer_times_header": "🕌 Waktu salat",
+    "time_label": "Waktu"
+  },
+  "time": {
+    "seconds_left": "dalam {} dtk",
+    "minutes_left": "dalam {} mnt",
+    "hours_left": "dalam {} jam",
+    "hours_minutes_left": "dalam {} jam {} mnt"
+  }
+}

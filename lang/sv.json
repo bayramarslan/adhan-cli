@@ -1,0 +1,51 @@
+{
+  "name": "Svenska",
+  "code": "sv",
+  "menu": {
+    "settings": "Inställningsmeny:",
+    "region": "🌍 Plats",
+    "timezone_sync": "🕰️ Synkronisera tidszon",
+    "language": "🌐 Språk",
+    "method": "🕌 Beräkningsmetod",
+    "prayer_times": "🕐 Bönetider",
+    "show_settings": "📋 Visa aktuella inställningar",
+    "exit": "🔙 Avsluta"
+  },
+  "prayers": {
+    "fajr": "Fajr",
+    "sunrise": "Soluppgång",
+    "dhuhr": "Dhuhr",
+    "asr": "Asr",
+    "maghrib": "Maghrib",
+    "isha": "Isha"
+  },
+  "messages": {
+    "location_updated": "✓ Plats uppdaterad: {}, {}, {}",
+    "language_updated": "✓ Språket har uppdaterats.",
+    "method_updated": "✓ Beräkningsmetoden har uppdaterats.",
+    "current_settings": "📋 Aktuella inställningar:",
+    "location_label": "🌍 Plats: {}, {}, {}",
+    "language_label": "🌐 Språk: {}",
+    "method_label": "🕌 Beräkningsmetod: {}",
+    "timezone_label": "🕐 Tidszon: {}",
+    "loading_countries": "Laddar länder...",
+    "loading_cities": "Laddar städer...",
+    "loading_districts": "Laddar distrikt...",
+    "select_country": "Välj land (Ctrl+C för att avsluta):",
+    "select_city": "Välj stad (Ctrl+C för att avsluta):",
+    "select_district": "Välj distrikt (Ctrl+C för att avsluta):",
+    "select_language": "Välj språk:",
+    "select_method": "Välj beräkningsmetod:",
+    "network_error": "Fel vid internetanslutning. Kontrollera din anslutning.",
+    "resolving_timezone": "Slår upp tidszon...",
+    "timezone_updated": "✓ Tidszon uppdaterad: {}",
+    "prayer_times_header": "🕌 Bönetider",
+    "time_label": "Tid"
+  },
+  "time": {
+    "seconds_left": "om {} sek",
+    "minutes_left": "om {} min",
+    "hours_left": "om {} tim",
+    "hours_minutes_left": "om {} tim {} min"
+  }
+}

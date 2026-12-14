@@ -1,0 +1,51 @@
+{
+  "name": "বাংলা",
+  "code": "bn",
+  "menu": {
+    "settings": "সেটিংস মেনু:",
+    "region": "🌍 অবস্থান",
+    "timezone_sync": "🕰️ টাইমজোন সিঙ্ক",
+    "language": "🌐 ভাষা",
+    "method": "🕌 গণনা পদ্ধতি",
+    "prayer_times": "🕐 নামাজের সময়",
+    "show_settings": "📋 বর্তমান সেটিংস দেখুন",
+    "exit": "🔙 প্রস্থান"
+  },
+  "prayers": {
+    "fajr": "ফজর",
+    "sunrise": "সূর্যোদয়",
+    "dhuhr": "যোহর",
+    "asr": "আসর",
+    "maghrib": "মাগরিব",
+    "isha": "এশা"
+  },
+  "messages": {
+    "location_updated": "✓ অবস্থান আপডেট হয়েছে: {}, {}, {}",
+    "language_updated": "✓ ভাষা আপডেট হয়েছে।",
+    "method_updated": "✓ গণনা পদ্ধতি আপডেট হয়েছে।",
+    "current_settings": "📋 বর্তমান সেটিংস:",
+    "location_label": "🌍 অবস্থান: {}, {}, {}",
+    "language_label": "🌐 ভাষা: {}",
+    "method_label": "🕌 গণনা পদ্ধতি: {}",
+    "timezone_label": "🕐 সময় অঞ্চল: {}",
+    "loading_countries": "দেশ লোড হচ্ছে...",
+    "loading_cities": "শহর লোড হচ্ছে...",
+    "loading_districts": "জেলা লোড হচ্ছে...",
+    "select_country": "দেশ নির্বাচন করুন (Ctrl+C প্রস্থান করতে):",
+    "select_city": "শহর নির্বাচন করুন (Ctrl+C প্রস্থান করতে):",
+    "select_district": "জেলা নির্বাচন করুন (Ctrl+C প্রস্থান করতে):",
+    "select_language": "ভাষা নির্বাচন করুন:",
+    "select_method": "গণনা পদ্ধতি নির্বাচন করুন:",
+    "network_error": "ইন্টারনেট সংযোগে সমস্যা হয়েছে। আপনার সংযোগ পরীক্ষা করুন।",
+    "resolving_timezone": "টাইমজোন নির্ধারণ করা হচ্ছে...",
+    "timezone_updated": "✓ টাইমজোন আপডেট করা হয়েছে: {}",
+    "prayer_times_header": "🕌 নামাজের সময়",
+    "time_label": "সময়"
+  },
+  "time": {
+    "seconds_left": "{} সে. পরে",
+    "minutes_left": "{} মি. পরে",
+    "hours_left": "{} ঘ. পরে",
+    "hours_minutes_left": "{} ঘ. {} মি. পরে"
+  }
+}

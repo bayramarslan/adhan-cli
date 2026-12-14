@@ -1,0 +1,51 @@
+{
+  "name": "Türkçe",
+  "code": "tr",
+  "menu": {
+    "settings": "Ayarlar menüsü:",
+    "region": "🌍 Konum",
+    "timezone_sync": "🕰️ Zaman Dilimi Eşitle",
+    "language": "🌐 Dil",
+    "method": "🕌 Hesaplama Yöntemi",
+    "prayer_times": "🕐 Namaz Vakitleri",
+    "show_settings": "📋 Mevcut Ayarları Göster",
+    "exit": "🔙 Çıkış (Q)"
+  },
+  "prayers": {
+    "fajr": "İmsak",
+    "sunrise": "Güneş",
+    "dhuhr": "Öğle",
+    "asr": "İkindi",
+    "maghrib": "Akşam",
+    "isha": "Yatsı"
+  },
+  "messages": {
+    "location_updated": "✓ Konum güncellendi: {}, {}, {}",
+    "language_updated": "✓ Dil ayarı güncellendi.",
+    "method_updated": "✓ Hesaplama yöntemi güncellendi.",
+    "current_settings": "📋 Mevcut Ayarlar:",
+    "location_label": "🌍 Konum: {}, {}, {}",
+    "language_label": "🌐 Dil: {}",
+    "method_label": "🕌 Hesaplama Yöntemi: {}",
+    "timezone_label": "🕐 Zaman Dilimi: {}",
+    "loading_countries": "Ülkeler yükleniyor...",
+    "loading_cities": "Şehirler yükleniyor...",
+    "loading_districts": "İlçeler yükleniyor...",
+    "select_country": "Ülke seçin (Ctrl+C ile çıkış):",
+    "select_city": "Şehir seçin (Ctrl+C ile çıkış):",
+    "select_district": "İlçe seçin (Ctrl+C ile çıkış):",
+    "select_language": "Dil seçin:",
+    "select_method": "Hesaplama yöntemi seçin:",
+    "network_error": "İnternet bağlantısı hatası. Lütfen bağlantınızı kontrol edin.",
+    "resolving_timezone": "Zaman dilimi belirleniyor...",
+    "timezone_updated": "✓ Zaman dilimi güncellendi: {}",
+    "prayer_times_header": "🕌 Namaz Vakitleri",
+    "time_label": "Saat"
+  },
+  "time": {
+    "seconds_left": "{} sn sonra",
+    "minutes_left": "{} dk sonra",
+    "hours_left": "{} sa sonra",
+    "hours_minutes_left": "{} sa {} dk sonra"
+  }
+}

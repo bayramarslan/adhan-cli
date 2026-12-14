@@ -1,0 +1,51 @@
+{
+  "name": "简体中文",
+  "code": "zh",
+  "menu": {
+    "settings": "设置菜单：",
+    "region": "🌍 位置",
+    "timezone_sync": "🕰️ 时区同步",
+    "language": "🌐 语言",
+    "method": "🕌 计算方法",
+    "prayer_times": "🕐 礼拜时间",
+    "show_settings": "📋 显示当前设置",
+    "exit": "🔙 退出"
+  },
+  "prayers": {
+    "fajr": "晨礼",
+    "sunrise": "日出",
+    "dhuhr": "晌礼",
+    "asr": "晡礼",
+    "maghrib": "昏礼",
+    "isha": "宵礼"
+  },
+  "messages": {
+    "location_updated": "✓ 位置已更新：{}, {}, {}",
+    "language_updated": "✓ 语言设置已更新。",
+    "method_updated": "✓ 计算方法已更新。",
+    "current_settings": "📋 当前设置：",
+    "location_label": "🌍 位置：{}, {}, {}",
+    "language_label": "🌐 语言：{}",
+    "method_label": "🕌 计算方法：{}",
+    "timezone_label": "🕐 时区：{}",
+    "loading_countries": "正在加载国家...",
+    "loading_cities": "正在加载城市...",
+    "loading_districts": "正在加载地区...",
+    "select_country": "请选择国家（Ctrl+C 退出）：",
+    "select_city": "请选择城市（Ctrl+C 退出）：",
+    "select_district": "请选择地区（Ctrl+C 退出）：",
+    "select_language": "请选择语言：",
+    "select_method": "请选择计算方法：",
+    "network_error": "互联网连接错误，请检查网络连接。",
+    "resolving_timezone": "正在确定时区...",
+    "timezone_updated": "✓ 时区已更新: {}",
+    "prayer_times_header": "🕌 礼拜时间",
+    "time_label": "时间"
+  },
+  "time": {
+    "seconds_left": "{}秒后",
+    "minutes_left": "{}分后",
+    "hours_left": "{}时后",
+    "hours_minutes_left": "{}时{}分后"
+  }
+}

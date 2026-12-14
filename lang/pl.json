@@ -1,0 +1,51 @@
+{
+  "name": "Polski",
+  "code": "pl",
+  "menu": {
+    "settings": "Menu ustawień:",
+    "region": "🌍 Lokalizacja",
+    "timezone_sync": "🕰️ Synchronizacja strefy czasowej",
+    "language": "🌐 Język",
+    "method": "🕌 Metoda obliczeń",
+    "prayer_times": "🕐 Czasy modlitw",
+    "show_settings": "📋 Pokaż bieżące ustawienia",
+    "exit": "🔙 Wyjście"
+  },
+  "prayers": {
+    "fajr": "Fadżr",
+    "sunrise": "Wschód słońca",
+    "dhuhr": "Dhuhr",
+    "asr": "Asr",
+    "maghrib": "Maghrib",
+    "isha": "Isza"
+  },
+  "messages": {
+    "location_updated": "✓ Zaktualizowano lokalizację: {}, {}, {}",
+    "language_updated": "✓ Zaktualizowano język.",
+    "method_updated": "✓ Zaktualizowano metodę obliczeń.",
+    "current_settings": "📋 Bieżące ustawienia:",
+    "location_label": "🌍 Lokalizacja: {}, {}, {}",
+    "language_label": "🌐 Język: {}",
+    "method_label": "🕌 Metoda obliczeń: {}",
+    "timezone_label": "🕐 Strefa czasowa: {}",
+    "loading_countries": "Ładowanie krajów...",
+    "loading_cities": "Ładowanie miast...",
+    "loading_districts": "Ładowanie dzielnic...",
+    "select_country": "Wybierz kraj (Ctrl+C aby wyjść):",
+    "select_city": "Wybierz miasto (Ctrl+C aby wyjść):",
+    "select_district": "Wybierz dzielnicę (Ctrl+C aby wyjść):",
+    "select_language": "Wybierz język:",
+    "select_method": "Wybierz metodę obliczeń:",
+    "network_error": "Błąd połączenia z Internetem. Sprawdź połączenie.",
+    "resolving_timezone": "Określanie strefy czasowej...",
+    "timezone_updated": "✓ Zaktualizowano strefę czasową: {}",
+    "prayer_times_header": "🕌 Czasy modlitw",
+    "time_label": "Godzina"
+  },
+  "time": {
+    "seconds_left": "za {} s",
+    "minutes_left": "za {} min",
+    "hours_left": "za {} godz",
+    "hours_minutes_left": "za {} godz {} min"
+  }
+}

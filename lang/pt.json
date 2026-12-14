@@ -1,0 +1,51 @@
+{
+  "name": "Português",
+  "code": "pt",
+  "menu": {
+    "settings": "Menu de configurações:",
+    "region": "🌍 Localização",
+    "timezone_sync": "🕰️ Sincronizar fuso horário",
+    "language": "🌐 Idioma",
+    "method": "🕌 Método de cálculo",
+    "prayer_times": "🕐 Horários das orações",
+    "show_settings": "📋 Mostrar configurações atuais",
+    "exit": "🔙 Sair"
+  },
+  "prayers": {
+    "fajr": "Fajr",
+    "sunrise": "Nascer do sol",
+    "dhuhr": "Dhuhr",
+    "asr": "Asr",
+    "maghrib": "Maghrib",
+    "isha": "Isha"
+  },
+  "messages": {
+    "location_updated": "✓ Localização atualizada: {}, {}, {}",
+    "language_updated": "✓ Idioma atualizado.",
+    "method_updated": "✓ Método de cálculo atualizado.",
+    "current_settings": "📋 Configurações atuais:",
+    "location_label": "🌍 Localização: {}, {}, {}",
+    "language_label": "🌐 Idioma: {}",
+    "method_label": "🕌 Método de cálculo: {}",
+    "timezone_label": "🕐 Fuso horário: {}",
+    "loading_countries": "Carregando países...",
+    "loading_cities": "Carregando cidades...",
+    "loading_districts": "Carregando distritos...",
+    "select_country": "Selecione um país (Ctrl+C para sair):",
+    "select_city": "Selecione uma cidade (Ctrl+C para sair):",
+    "select_district": "Selecione um distrito (Ctrl+C para sair):",
+    "select_language": "Selecione um idioma:",
+    "select_method": "Selecione um método de cálculo:",
+    "network_error": "Erro de conexão com a Internet. Verifique sua conexão.",
+    "resolving_timezone": "A resolver o fuso horário...",
+    "timezone_updated": "✓ Fuso horário atualizado: {}",
+    "prayer_times_header": "🕌 Horários das orações",
+    "time_label": "Hora"
+  },
+  "time": {
+    "seconds_left": "em {} s",
+    "minutes_left": "em {} min",
+    "hours_left": "em {} h",
+    "hours_minutes_left": "em {} h {} min"
+  }
+}

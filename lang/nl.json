@@ -1,0 +1,51 @@
+{
+  "name": "Nederlands",
+  "code": "nl",
+  "menu": {
+    "settings": "Instellingenmenu:",
+    "region": "🌍 Locatie",
+    "timezone_sync": "🕰️ Tijdzone synchroniseren",
+    "language": "🌐 Taal",
+    "method": "🕌 Berekeningsmethode",
+    "prayer_times": "🕐 Gebedstijden",
+    "show_settings": "📋 Huidige instellingen tonen",
+    "exit": "🔙 Afsluiten"
+  },
+  "prayers": {
+    "fajr": "Fajr",
+    "sunrise": "Zonsopgang",
+    "dhuhr": "Dhuhr",
+    "asr": "Asr",
+    "maghrib": "Maghrib",
+    "isha": "Isha"
+  },
+  "messages": {
+    "location_updated": "✓ Locatie bijgewerkt: {}, {}, {}",
+    "language_updated": "✓ Taal bijgewerkt.",
+    "method_updated": "✓ Berekeningsmethode bijgewerkt.",
+    "current_settings": "📋 Huidige instellingen:",
+    "location_label": "🌍 Locatie: {}, {}, {}",
+    "language_label": "🌐 Taal: {}",
+    "method_label": "🕌 Berekeningsmethode: {}",
+    "timezone_label": "🕐 Tijdzone: {}",
+    "loading_countries": "Landen worden geladen...",
+    "loading_cities": "Steden worden geladen...",
+    "loading_districts": "Districten worden geladen...",
+    "select_country": "Selecteer een land (Ctrl+C om af te sluiten):",
+    "select_city": "Selecteer een stad (Ctrl+C om af te sluiten):",
+    "select_district": "Selecteer een district (Ctrl+C om af te sluiten):",
+    "select_language": "Selecteer een taal:",
+    "select_method": "Selecteer een berekeningsmethode:",
+    "network_error": "Fout bij de internetverbinding. Controleer uw verbinding.",
+    "resolving_timezone": "Tijdzone bepalen...",
+    "timezone_updated": "✓ Tijdzone bijgewerkt: {}",
+    "prayer_times_header": "🕌 Gebedstijden",
+    "time_label": "Tijd"
+  },
+  "time": {
+    "seconds_left": "over {} sec",
+    "minutes_left": "over {} min",
+    "hours_left": "over {} uur",
+    "hours_minutes_left": "over {} uur {} min"
+  }
+}

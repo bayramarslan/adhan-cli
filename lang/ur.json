@@ -1,0 +1,51 @@
+{
+  "name": "اردو",
+  "code": "ur",
+  "menu": {
+    "settings": "ترتیبات کا مینو:",
+    "region": "🌍 مقام",
+    "timezone_sync": "🕰️ ٹائم زون سنک",
+    "language": "🌐 زبان",
+    "method": "🕌 حساب کا طریقہ",
+    "prayer_times": "🕐 نماز کے اوقات",
+    "show_settings": "📋 موجودہ ترتیبات دکھائیں",
+    "exit": "🔙 باہر نکلیں"
+  },
+  "prayers": {
+    "fajr": "فجر",
+    "sunrise": "طلوع آفتاب",
+    "dhuhr": "ظہر",
+    "asr": "عصر",
+    "maghrib": "مغرب",
+    "isha": "عشاء"
+  },
+  "messages": {
+    "location_updated": "✓ مقام اپ ڈیٹ ہو گیا: {}, {}, {}",
+    "language_updated": "✓ زبان اپ ڈیٹ ہو گئی۔",
+    "method_updated": "✓ حساب کا طریقہ اپ ڈیٹ ہو گیا۔",
+    "current_settings": "📋 موجودہ ترتیبات:",
+    "location_label": "🌍 مقام: {}, {}, {}",
+    "language_label": "🌐 زبان: {}",
+    "method_label": "🕌 حساب کا طریقہ: {}",
+    "timezone_label": "🕐 ٹائم زون: {}",
+    "loading_countries": "ممالک لوڈ ہو رہے ہیں...",
+    "loading_cities": "شہر لوڈ ہو رہے ہیں...",
+    "loading_districts": "اضلاع لوڈ ہو رہے ہیں...",
+    "select_country": "ملک منتخب کریں (Ctrl+C سے باہر نکلیں):",
+    "select_city": "شہر منتخب کریں (Ctrl+C سے باہر نکلیں):",
+    "select_district": "ضلع منتخب کریں (Ctrl+C سے باہر نکلیں):",
+    "select_language": "زبان منتخب کریں:",
+    "select_method": "حساب کا طریقہ منتخب کریں:",
+    "network_error": "انٹرنیٹ کنکشن میں خرابی۔ براہ کرم اپنا کنکشن چیک کریں۔",
+    "resolving_timezone": "ٹائم زون کا تعین کیا جا رہا ہے...",
+    "timezone_updated": "✓ ٹائم زون اپ ڈیٹ ہو گیا: {}",
+    "prayer_times_header": "🕌 نماز کے اوقات",
+    "time_label": "وقت"
+  },
+  "time": {
+    "seconds_left": "{} سیکنڈ میں",
+    "minutes_left": "{} منٹ میں",
+    "hours_left": "{} گھنٹے میں",
+    "hours_minutes_left": "{} گھنٹے اور {} منٹ میں"
+  }
+}

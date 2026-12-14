@@ -1,0 +1,29 @@
+[package]
+name = "adhan-cli"
+version = "1.0.0"
+edition = "2021"
+description = "Adhan CLI - prayer times in your terminal"
+license = "MIT"
+
+[[bin]]
+name = "adhan-cli"
+path = "src/main.rs"
+
+[dependencies]
+salah = "0.7.6"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std", "alloc"] }
+chrono-tz = "0.10"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+clap = { version = "4", features = ["derive"] }
+dialoguer = "0.11"
+console = "0.15"
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls", "json"] }
+include_dir = "0.7"
+unicode-width = "0.2"
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = "symbols"

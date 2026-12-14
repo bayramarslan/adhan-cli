@@ -1,0 +1,51 @@
+{
+  "name": "Русский",
+  "code": "ru",
+  "menu": {
+    "settings": "Меню настроек:",
+    "region": "🌍 Местоположение",
+    "timezone_sync": "🕰️ Синхронизация часового пояса",
+    "language": "🌐 Язык",
+    "method": "🕌 Метод расчёта",
+    "prayer_times": "🕐 Время намаза",
+    "show_settings": "📋 Показать текущие настройки",
+    "exit": "🔙 Выход"
+  },
+  "prayers": {
+    "fajr": "Фаджр",
+    "sunrise": "Восход",
+    "dhuhr": "Зухр",
+    "asr": "Аср",
+    "maghrib": "Магриб",
+    "isha": "Иша"
+  },
+  "messages": {
+    "location_updated": "✓ Местоположение обновлено: {}, {}, {}",
+    "language_updated": "✓ Язык успешно изменён.",
+    "method_updated": "✓ Метод расчёта успешно изменён.",
+    "current_settings": "📋 Текущие настройки:",
+    "location_label": "🌍 Местоположение: {}, {}, {}",
+    "language_label": "🌐 Язык: {}",
+    "method_label": "🕌 Метод расчёта: {}",
+    "timezone_label": "🕐 Часовой пояс: {}",
+    "loading_countries": "Загрузка стран...",
+    "loading_cities": "Загрузка городов...",
+    "loading_districts": "Загрузка районов...",
+    "select_country": "Выберите страну (Ctrl+C для выхода):",
+    "select_city": "Выберите город (Ctrl+C для выхода):",
+    "select_district": "Выберите район (Ctrl+C для выхода):",
+    "select_language": "Выберите язык:",
+    "select_method": "Выберите метод расчёта:",
+    "network_error": "Ошибка подключения к интернету. Проверьте подключение.",
+    "resolving_timezone": "Определение часового пояса...",
+    "timezone_updated": "✓ Часовой пояс обновлён: {}",
+    "prayer_times_header": "🕌 Время намаза",
+    "time_label": "Время"
+  },
+  "time": {
+    "seconds_left": "через {} с",
+    "minutes_left": "через {} мин",
+    "hours_left": "через {} ч",
+    "hours_minutes_left": "через {} ч {} мин"
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "name": "فارسی",
+  "code": "fa",
+  "menu": {
+    "settings": "منوی تنظیمات:",
+    "region": "🌍 موقعیت مکانی",
+    "timezone_sync": "🕰️ همگام‌سازی منطقه زمانی",
+    "language": "🌐 زبان",
+    "method": "🕌 روش محاسبه",
+    "prayer_times": "🕐 اوقات نماز",
+    "show_settings": "📋 نمایش تنظیمات فعلی",
+    "exit": "🔙 خروج"
+  },
+  "prayers": {
+    "fajr": "فجر",
+    "sunrise": "طلوع آفتاب",
+    "dhuhr": "ظهر",
+    "asr": "عصر",
+    "maghrib": "مغرب",
+    "isha": "عشاء"
+  },
+  "messages": {
+    "location_updated": "✓ موقعیت مکانی به‌روزرسانی شد: {}, {}, {}",
+    "language_updated": "✓ زبان با موفقیت به‌روزرسانی شد.",
+    "method_updated": "✓ روش محاسبه با موفقیت به‌روزرسانی شد.",
+    "current_settings": "📋 تنظیمات فعلی:",
+    "location_label": "🌍 موقعیت مکانی: {}, {}, {}",
+    "language_label": "🌐 زبان: {}",
+    "method_label": "🕌 روش محاسبه: {}",
+    "timezone_label": "🕐 منطقه زمانی: {}",
+    "loading_countries": "در حال بارگذاری کشورها...",
+    "loading_cities": "در حال بارگذاری شهرها...",
+    "loading_districts": "در حال بارگذاری مناطق...",
+    "select_country": "کشور را انتخاب کنید (Ctrl+C برای خروج):",
+    "select_city": "شهر را انتخاب کنید (Ctrl+C برای خروج):",
+    "select_district": "منطقه را انتخاب کنید (Ctrl+C برای خروج):",
+    "select_language": "زبان را انتخاب کنید:",
+    "select_method": "روش محاسبه را انتخاب کنید:",
+    "network_error": "خطا در اتصال به اینترنت. لطفاً اتصال خود را بررسی کنید.",
+    "resolving_timezone": "در حال تعیین منطقه زمانی...",
+    "timezone_updated": "✓ منطقه زمانی به‌روز شد: {}",
+    "prayer_times_header": "🕌 اوقات نماز",
+    "time_label": "زمان"
+  },
+  "time": {
+    "seconds_left": "{} ث دیگر",
+    "minutes_left": "{} د دیگر",
+    "hours_left": "{} س دیگر",
+    "hours_minutes_left": "{} س و {} د دیگر"
+  }
+}

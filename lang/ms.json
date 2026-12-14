@@ -1,0 +1,51 @@
+{
+  "name": "Bahasa Melayu",
+  "code": "ms",
+  "menu": {
+    "settings": "Menu tetapan:",
+    "region": "🌍 Lokasi",
+    "timezone_sync": "🕰️ Segerakkan zon waktu",
+    "language": "🌐 Bahasa",
+    "method": "🕌 Kaedah pengiraan",
+    "prayer_times": "🕐 Waktu solat",
+    "show_settings": "📋 Paparkan tetapan semasa",
+    "exit": "🔙 Keluar"
+  },
+  "prayers": {
+    "fajr": "Subuh",
+    "sunrise": "Terbit matahari",
+    "dhuhr": "Zohor",
+    "asr": "Asar",
+    "maghrib": "Maghrib",
+    "isha": "Isyak"
+  },
+  "messages": {
+    "location_updated": "✓ Lokasi dikemas kini: {}, {}, {}",
+    "language_updated": "✓ Bahasa dikemas kini.",
+    "method_updated": "✓ Kaedah pengiraan dikemas kini.",
+    "current_settings": "📋 Tetapan semasa:",
+    "location_label": "🌍 Lokasi: {}, {}, {}",
+    "language_label": "🌐 Bahasa: {}",
+    "method_label": "🕌 Kaedah pengiraan: {}",
+    "timezone_label": "🕐 Zon waktu: {}",
+    "loading_countries": "Memuatkan negara...",
+    "loading_cities": "Memuatkan bandar...",
+    "loading_districts": "Memuatkan daerah...",
+    "select_country": "Pilih negara (Ctrl+C untuk keluar):",
+    "select_city": "Pilih bandar (Ctrl+C untuk keluar):",
+    "select_district": "Pilih daerah (Ctrl+C untuk keluar):",
+    "select_language": "Pilih bahasa:",
+    "select_method": "Pilih kaedah pengiraan:",
+    "network_error": "Ralat sambungan Internet. Sila semak sambungan anda.",
+    "resolving_timezone": "Menyelesaikan zon waktu...",
+    "timezone_updated": "✓ Zon waktu dikemas kini: {}",
+    "prayer_times_header": "🕌 Waktu solat",
+    "time_label": "Masa"
+  },
+  "time": {
+    "seconds_left": "dalam {} saat",
+    "minutes_left": "dalam {} min",
+    "hours_left": "dalam {} jam",
+    "hours_minutes_left": "dalam {} jam {} min"
+  }
+}

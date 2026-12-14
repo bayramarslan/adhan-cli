@@ -1,0 +1,51 @@
+{
+  "name": "हिन्दी",
+  "code": "hi",
+  "menu": {
+    "settings": "सेटिंग्स मेनू:",
+    "region": "🌍 स्थान",
+    "timezone_sync": "🕰️ समय क्षेत्र सिंक",
+    "language": "🌐 भाषा",
+    "method": "🕌 गणना विधि",
+    "prayer_times": "🕐 नमाज़ के समय",
+    "show_settings": "📋 वर्तमान सेटिंग्स दिखाएँ",
+    "exit": "🔙 बाहर निकलें"
+  },
+  "prayers": {
+    "fajr": "फ़ज्र",
+    "sunrise": "सूर्योदय",
+    "dhuhr": "ज़ुहर",
+    "asr": "असर",
+    "maghrib": "मग़रिब",
+    "isha": "ईशा"
+  },
+  "messages": {
+    "location_updated": "✓ स्थान अपडेट किया गया: {}, {}, {}",
+    "language_updated": "✓ भाषा अपडेट की गई।",
+    "method_updated": "✓ गणना विधि अपडेट की गई।",
+    "current_settings": "📋 वर्तमान सेटिंग्स:",
+    "location_label": "🌍 स्थान: {}, {}, {}",
+    "language_label": "🌐 भाषा: {}",
+    "method_label": "🕌 गणना विधि: {}",
+    "timezone_label": "🕐 समय क्षेत्र: {}",
+    "loading_countries": "देश लोड हो रहे हैं...",
+    "loading_cities": "शहर लोड हो रहे हैं...",
+    "loading_districts": "ज़िले लोड हो रहे हैं...",
+    "select_country": "देश चुनें (बाहर निकलने के लिए Ctrl+C):",
+    "select_city": "शहर चुनें (बाहर निकलने के लिए Ctrl+C):",
+    "select_district": "ज़िला चुनें (बाहर निकलने के लिए Ctrl+C):",
+    "select_language": "भाषा चुनें:",
+    "select_method": "गणना विधि चुनें:",
+    "network_error": "इंटरनेट कनेक्शन में त्रुटि। अपना कनेक्शन जाँचें।",
+    "resolving_timezone": "समय क्षेत्र निर्धारित किया जा रहा है...",
+    "timezone_updated": "✓ समय क्षेत्र अपडेट किया गया: {}",
+    "prayer_times_header": "🕌 नमाज़ के समय",
+    "time_label": "समय"
+  },
+  "time": {
+    "seconds_left": "{} से. में",
+    "minutes_left": "{} मि. में",
+    "hours_left": "{} घं. में",
+    "hours_minutes_left": "{} घं. {} मि. में"
+  }
+}
