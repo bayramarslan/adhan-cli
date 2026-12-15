@@ -22,23 +22,6 @@ pub const METHODS: &[(&str, Method)] = &[
     ("TURKEY", Method::Turkey),
 ];
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn every_listed_method_resolves_and_names_are_unique() {
-        for (name, method) in METHODS {
-            assert_eq!(salah_method(name), Ok(*method));
-        }
-        let mut names: Vec<_> = METHODS.iter().map(|(n, _)| *n).collect();
-        names.sort_unstable();
-        names.dedup();
-        assert_eq!(names.len(), METHODS.len());
-        assert!(salah_method("UOIF").is_err());
-        assert!(salah_method("").is_err());
-    }
-}
-
 pub const MADHABS: &[(&str, Madhab)] = &[("SHAFI", Madhab::Shafi), ("HANAFI", Madhab::Hanafi)];
 
 pub fn madhab_of(name: &str) -> Result<Madhab, String> {
@@ -96,4 +79,21 @@ pub fn in_tz(dt: DateTime<Utc>, tz: Tz) -> DateTime<Tz> {
 }
 pub fn now_in(settings: &Settings) -> DateTime<Tz> {
     Utc::now().with_timezone(&tz_of(settings))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn every_listed_method_resolves_and_names_are_unique() {
+        for (name, method) in METHODS {
+            assert_eq!(salah_method(name), Ok(*method));
+        }
+        let mut names: Vec<_> = METHODS.iter().map(|(n, _)| *n).collect();
+        names.sort_unstable();
+        names.dedup();
+        assert_eq!(names.len(), METHODS.len());
+        assert!(salah_method("UOIF").is_err());
+        assert!(salah_method("").is_err());
+    }
 }

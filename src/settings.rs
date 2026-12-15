@@ -40,6 +40,12 @@ fn default_time_format() -> String {
 fn default_calendar() -> String {
     "gregorian".into()
 }
+fn default_active_color() -> String {
+    "green".into()
+}
+fn default_date_format() -> String {
+    "short".into()
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Settings {
@@ -52,6 +58,10 @@ pub struct Settings {
     pub time_format: String,
     #[serde(default = "default_calendar")]
     pub calendar: String,
+    #[serde(default = "default_active_color")]
+    pub active_color: String,
+    #[serde(default = "default_date_format")]
+    pub date_format: String,
 }
 
 /// Language from the environment locale (`LC_ALL`, `LC_MESSAGES`, `LANG`,
@@ -104,6 +114,8 @@ impl Default for Settings {
             madhab: default_madhab(),
             time_format: default_time_format(),
             calendar: default_calendar(),
+            active_color: default_active_color(),
+            date_format: default_date_format(),
         }
     }
 }
@@ -201,21 +213,73 @@ pub fn validate(s: &Settings) -> Result<(), String> {
     if !["gregorian", "hijri"].contains(&s.calendar.as_str()) {
         return Err("Invalid calendar".into());
     }
+    if ![
+        "green", "yellow", "cyan", "magenta", "red", "blue", "white", "none",
+    ]
+    .contains(&s.active_color.as_str())
+    {
+        return Err("Invalid active color".into());
+    }
+    if !["short", "long", "iso"].contains(&s.date_format.as_str()) {
+        return Err("Invalid date format".into());
+    }
+    if s.region.timezone.parse::<chrono_tz::Tz>().is_err() {
+        return Err("Invalid timezone".into());
+    }
     Ok(())
 }
 
 pub fn load_settings(override_path: Option<&PathBuf>) -> Settings {
     let path = get_settings_path(override_path);
-    if let Ok(text) = fs::read_to_string(&path) {
-        if let Ok(s) = serde_json::from_str::<Settings>(&text) {
-            if validate(&s).is_ok() {
-                return s;
+    match fs::read_to_string(&path) {
+        Ok(text) => {
+            if let Ok(s) = serde_json::from_str::<Settings>(&text) {
+                if validate(&s).is_ok() {
+                    return s;
+                }
             }
+            // Keep the user's file intact for manual repair instead of
+            // silently overwriting it with defaults.
+            eprintln!(
+                "Warning: settings file {} is invalid; using defaults (file left unchanged)",
+                path.display()
+            );
+            Settings::default()
+        }
+        Err(_) => {
+            let s = Settings::default();
+            let _ = save_settings(&s, override_path);
+            s
         }
     }
-    let s = Settings::default();
-    let _ = save_settings(&s, override_path);
-    s
+}
+
+pub fn save_settings(s: &Settings, override_path: Option<&PathBuf>) -> bool {
+    if let Err(e) = validate(s) {
+        eprintln!("Could not save settings: {e}");
+        return false;
+    }
+    let data = s;
+    let path = get_settings_path(override_path);
+    if let Some(parent) = path.parent() {
+        if let Err(e) = fs::create_dir_all(parent) {
+            eprintln!("Could not save settings: {e}");
+            return false;
+        }
+    }
+    let tmp = path.with_extension("json.tmp");
+    let text = match serde_json::to_string_pretty(&data) {
+        Ok(t) => t + "\n",
+        Err(e) => {
+            eprintln!("Could not save settings: {e}");
+            return false;
+        }
+    };
+    if let Err(e) = fs::write(&tmp, text) {
+        eprintln!("Could not save settings: {e}");
+        return false;
+    }
+    fs::rename(&tmp, &path).is_ok()
 }
 
 #[cfg(test)]
@@ -225,8 +289,10 @@ mod tests {
     fn roundtrip_and_string_coords() {
         let dir = std::env::temp_dir().join("adhan-cli-test");
         let path = dir.join("settings.json");
-        let mut s = Settings::default();
-        s.language = "en".into();
+        let mut s = Settings {
+            language: "en".into(),
+            ..Settings::default()
+        };
         s.region.lat = 51.5074;
         s.region.lon = -0.1278;
         assert!(save_settings(&s, Some(&path)));
@@ -289,37 +355,19 @@ mod tests {
         assert_eq!(shellexpand_tilde("~other/path"), "~other/path");
     }
     #[test]
+    fn invalid_file_is_preserved() {
+        let dir = std::env::temp_dir().join("adhan-cli-test-preserve");
+        let path = dir.join("settings.json");
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(&path, "{invalid json").unwrap();
+        let loaded = load_settings(Some(&path));
+        assert_eq!(loaded.language, Settings::default().language);
+        assert_eq!(fs::read_to_string(&path).unwrap(), "{invalid json");
+    }
+    #[test]
     fn invalid_range_rejected() {
         let mut s = Settings::default();
         s.region.lat = 200.0;
         assert!(validate(&s).is_err());
     }
-}
-
-pub fn save_settings(s: &Settings, override_path: Option<&PathBuf>) -> bool {
-    if let Err(e) = validate(s) {
-        eprintln!("Could not save settings: {e}");
-        return false;
-    }
-    let data = s;
-    let path = get_settings_path(override_path);
-    if let Some(parent) = path.parent() {
-        if let Err(e) = fs::create_dir_all(parent) {
-            eprintln!("Could not save settings: {e}");
-            return false;
-        }
-    }
-    let tmp = path.with_extension("json.tmp");
-    let text = match serde_json::to_string_pretty(&data) {
-        Ok(t) => t + "\n",
-        Err(e) => {
-            eprintln!("Could not save settings: {e}");
-            return false;
-        }
-    };
-    if let Err(e) = fs::write(&tmp, text) {
-        eprintln!("Could not save settings: {e}");
-        return false;
-    }
-    fs::rename(&tmp, &path).is_ok()
 }
