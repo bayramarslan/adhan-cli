@@ -11,11 +11,14 @@ case "${1:-}" in
     "" )
         cargo build --release
         ;;
+    -d|--debug )
+        cargo build
+        ;;
     -t|--test )
         cargo test --release
         ;;
     * )
-        echo "Usage: $0 [-t|--test]" >&2
+        echo "Usage: $0 [-d|--debug] [-t|--test]" >&2
         exit 2
         ;;
 esac
