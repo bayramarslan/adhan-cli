@@ -169,7 +169,7 @@ fn shellexpand_tilde(p: &str) -> String {
     }
 }
 
-fn validate(s: &Settings) -> Result<(), String> {
+pub fn validate(s: &Settings) -> Result<(), String> {
     if s.language.trim().is_empty() {
         return Err("Invalid language setting".into());
     }
