@@ -49,6 +49,9 @@ struct Args {
     /// Print shell completion script to stdout and exit
     #[arg(long, value_name = "SHELL")]
     completion: Option<clap_complete::Shell>,
+    /// Print version and exit
+    #[arg(short = 'v', long = "version")]
+    version: bool,
 }
 
 /// Print `text`, or write it to `path` (creating parent directories).
@@ -75,6 +78,10 @@ fn emit(text: String, output: &Option<PathBuf>) {
 
 fn main() {
     let args = Args::parse();
+    if args.version {
+        println!("adhan-cli {}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
     if let Some(shell) = args.completion {
         // Attach concrete value lists so shells can complete them
         // (method/madhab/lang/timezone names) instead of free text.
