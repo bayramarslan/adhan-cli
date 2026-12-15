@@ -4,15 +4,19 @@
   "menu": {
     "settings": "Menu pengaturan:",
     "region": "🌍 Lokasi",
-    "timezone_sync": "🕰️ Sinkronkan zona waktu",
+    "timezone": "🕰️ Zona waktu",
+    "timezone_auto": "🔄 Sinkron otomatis",
+    "timezone_manual": "✋ Pilih manual",
     "language": "🌐 Bahasa",
     "method": "🕌 Metode perhitungan",
-    "madhab": "Mazhab",
-    "time_format": "Format waktu",
-    "calendar": "Kalender",
+    "madhab": "⚖️ Mazhab",
+    "time_format": "⏱️ Format waktu",
+    "calendar": "🗓️ Kalender",
+    "date_format": "📅 Format tanggal",
+    "active_color": "🎨 Warna aktif",
     "prayer_times": "🕐 Waktu salat",
     "show_settings": "📋 Tampilkan pengaturan saat ini",
-    "exit": "🔙 Keluar"
+    "exit": "🔙 Keluar (Q)"
   },
   "prayers": {
     "fajr": "Subuh",
@@ -44,7 +48,8 @@
     "timezone_updated": "✓ Zona waktu diperbarui: {}",
     "prayer_times_header": "🕌 Waktu salat",
     "time_label": "Waktu",
-    "date_label": "Tanggal"
+    "date_label": "Tanggal",
+    "select_timezone": "Pilih zona waktu:"
   },
   "time": {
     "seconds_left": "dalam {} dtk",

@@ -4,15 +4,19 @@
   "menu": {
     "settings": "设置菜单：",
     "region": "🌍 位置",
-    "timezone_sync": "🕰️ 时区同步",
+    "timezone": "🕰️ 时区",
+    "timezone_auto": "🔄 自动同步",
+    "timezone_manual": "✋ 手动选择",
     "language": "🌐 语言",
     "method": "🕌 计算方法",
-    "madhab": "教派",
-    "time_format": "时间格式",
-    "calendar": "日历",
+    "madhab": "⚖️ 教派",
+    "time_format": "⏱️ 时间格式",
+    "calendar": "🗓️ 日历",
+    "date_format": "📅 日期格式",
+    "active_color": "🎨 当前颜色",
     "prayer_times": "🕐 礼拜时间",
     "show_settings": "📋 显示当前设置",
-    "exit": "🔙 退出"
+    "exit": "🔙 退出 (Q)"
   },
   "prayers": {
     "fajr": "晨礼",
@@ -44,7 +48,8 @@
     "timezone_updated": "✓ 时区已更新: {}",
     "prayer_times_header": "🕌 礼拜时间",
     "time_label": "时间",
-    "date_label": "日期"
+    "date_label": "日期",
+    "select_timezone": "选择时区:"
   },
   "time": {
     "seconds_left": "{}秒后",

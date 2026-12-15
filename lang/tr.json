@@ -4,12 +4,16 @@
   "menu": {
     "settings": "Ayarlar menüsü:",
     "region": "🌍 Konum",
-    "timezone_sync": "🕰️ Zaman Dilimi Eşitle",
+    "timezone": "🕰️ Zaman Dilimi",
+    "timezone_auto": "🔄 Otomatik Eşitle",
+    "timezone_manual": "✋ Manuel Seç",
     "language": "🌐 Dil",
     "method": "🕌 Hesaplama Yöntemi",
-    "madhab": "Mezhep",
-    "time_format": "Saat Biçimi",
-    "calendar": "Takvim",
+    "madhab": "⚖️ Mezhep",
+    "time_format": "⏱️ Saat Biçimi",
+    "calendar": "🗓️ Takvim",
+    "date_format": "📅 Tarih Biçimi",
+    "active_color": "🎨 Aktif Renk",
     "prayer_times": "🕐 Namaz Vakitleri",
     "show_settings": "📋 Mevcut Ayarları Göster",
     "exit": "🔙 Çıkış (Q)"
@@ -44,7 +48,8 @@
     "timezone_updated": "✓ Zaman dilimi güncellendi: {}",
     "prayer_times_header": "🕌 Namaz Vakitleri",
     "time_label": "Saat",
-    "date_label": "Tarih"
+    "date_label": "Tarih",
+    "select_timezone": "Zaman dilimi seçin:"
   },
   "time": {
     "seconds_left": "{} sn sonra",

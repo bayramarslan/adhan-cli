@@ -4,15 +4,19 @@
   "menu": {
     "settings": "Меню настроек:",
     "region": "🌍 Местоположение",
-    "timezone_sync": "🕰️ Синхронизация часового пояса",
+    "timezone": "🕰️ Часовой пояс",
+    "timezone_auto": "🔄 Авто-синхронизация",
+    "timezone_manual": "✋ Ручной выбор",
     "language": "🌐 Язык",
     "method": "🕌 Метод расчёта",
-    "madhab": "Мадхаб",
-    "time_format": "Формат времени",
-    "calendar": "Календарь",
+    "madhab": "⚖️ Мадхаб",
+    "time_format": "⏱️ Формат времени",
+    "calendar": "🗓️ Календарь",
+    "date_format": "📅 Формат даты",
+    "active_color": "🎨 Активный цвет",
     "prayer_times": "🕐 Время намаза",
     "show_settings": "📋 Показать текущие настройки",
-    "exit": "🔙 Выход"
+    "exit": "🔙 Выход (Q)"
   },
   "prayers": {
     "fajr": "Фаджр",
@@ -44,7 +48,8 @@
     "timezone_updated": "✓ Часовой пояс обновлён: {}",
     "prayer_times_header": "🕌 Время намаза",
     "time_label": "Время",
-    "date_label": "Дата"
+    "date_label": "Дата",
+    "select_timezone": "Выберите часовой пояс:"
   },
   "time": {
     "seconds_left": "через {} с",

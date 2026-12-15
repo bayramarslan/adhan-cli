@@ -4,15 +4,19 @@
   "menu": {
     "settings": "ترتیبات کا مینو:",
     "region": "🌍 مقام",
-    "timezone_sync": "🕰️ ٹائم زون سنک",
+    "timezone": "🕰️ ٹائم زون",
+    "timezone_auto": "🔄 خودکار سنک",
+    "timezone_manual": "✋ دستی انتخاب",
     "language": "🌐 زبان",
     "method": "🕌 حساب کا طریقہ",
-    "madhab": "مذہب",
-    "time_format": "وقت کی شکل",
-    "calendar": "کیلنڈر",
+    "madhab": "⚖️ مذہب",
+    "time_format": "⏱️ وقت کی شکل",
+    "calendar": "🗓️ کیلنڈر",
+    "date_format": "📅 تاریخ کی شکل",
+    "active_color": "🎨 فعال رنگ",
     "prayer_times": "🕐 نماز کے اوقات",
     "show_settings": "📋 موجودہ ترتیبات دکھائیں",
-    "exit": "🔙 باہر نکلیں"
+    "exit": "🔙 باہر نکلیں (Q)"
   },
   "prayers": {
     "fajr": "فجر",
@@ -44,7 +48,8 @@
     "timezone_updated": "✓ ٹائم زون اپ ڈیٹ ہو گیا: {}",
     "prayer_times_header": "🕌 نماز کے اوقات",
     "time_label": "وقت",
-    "date_label": "تاریخ"
+    "date_label": "تاریخ",
+    "select_timezone": "ٹائم زون منتخب کریں:"
   },
   "time": {
     "seconds_left": "{} سیکنڈ میں",

@@ -4,15 +4,19 @@
   "menu": {
     "settings": "Inställningsmeny:",
     "region": "🌍 Plats",
-    "timezone_sync": "🕰️ Synkronisera tidszon",
+    "timezone": "🕰️ Tidszon",
+    "timezone_auto": "🔄 Autosynk",
+    "timezone_manual": "✋ Välj manuellt",
     "language": "🌐 Språk",
     "method": "🕌 Beräkningsmetod",
-    "madhab": "Madhab",
-    "time_format": "Tidsformat",
-    "calendar": "Kalender",
+    "madhab": "⚖️ Madhab",
+    "time_format": "⏱️ Tidsformat",
+    "calendar": "🗓️ Kalender",
+    "date_format": "📅 Datumformat",
+    "active_color": "🎨 Aktiv färg",
     "prayer_times": "🕐 Bönetider",
     "show_settings": "📋 Visa aktuella inställningar",
-    "exit": "🔙 Avsluta"
+    "exit": "🔙 Avsluta (Q)"
   },
   "prayers": {
     "fajr": "Fajr",
@@ -44,7 +48,8 @@
     "timezone_updated": "✓ Tidszon uppdaterad: {}",
     "prayer_times_header": "🕌 Bönetider",
     "time_label": "Tid",
-    "date_label": "Datum"
+    "date_label": "Datum",
+    "select_timezone": "Välj tidszon:"
   },
   "time": {
     "seconds_left": "om {} sek",

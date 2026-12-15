@@ -4,15 +4,19 @@
   "menu": {
     "settings": "সেটিংস মেনু:",
     "region": "🌍 অবস্থান",
-    "timezone_sync": "🕰️ টাইমজোন সিঙ্ক",
+    "timezone": "🕰️ টাইমজোন",
+    "timezone_auto": "🔄 অটো সিঙ্ক",
+    "timezone_manual": "✋ ম্যানুয়াল নির্বাচন",
     "language": "🌐 ভাষা",
     "method": "🕌 গণনা পদ্ধতি",
-    "madhab": "মাযহাব",
-    "time_format": "সময়ের ফরম্যাট",
-    "calendar": "ক্যালেন্ডার",
+    "madhab": "⚖️ মাযহাব",
+    "time_format": "⏱️ সময়ের ফরম্যাট",
+    "calendar": "🗓️ ক্যালেন্ডার",
+    "date_format": "📅 তারিখের ফরম্যাট",
+    "active_color": "🎨 সক্রিয় রঙ",
     "prayer_times": "🕐 নামাজের সময়",
     "show_settings": "📋 বর্তমান সেটিংস দেখুন",
-    "exit": "🔙 প্রস্থান"
+    "exit": "🔙 প্রস্থান (Q)"
   },
   "prayers": {
     "fajr": "ফজর",
@@ -44,7 +48,8 @@
     "timezone_updated": "✓ টাইমজোন আপডেট করা হয়েছে: {}",
     "prayer_times_header": "🕌 নামাজের সময়",
     "time_label": "সময়",
-    "date_label": "তারিখ"
+    "date_label": "তারিখ",
+    "select_timezone": "টাইমজোন নির্বাচন করুন:"
   },
   "time": {
     "seconds_left": "{} সে. পরে",

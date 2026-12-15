@@ -4,15 +4,19 @@
   "menu": {
     "settings": "Instellingenmenu:",
     "region": "🌍 Locatie",
-    "timezone_sync": "🕰️ Tijdzone synchroniseren",
+    "timezone": "🕰️ Tijdzone",
+    "timezone_auto": "🔄 Automatisch synchroniseren",
+    "timezone_manual": "✋ Handmatig selecteren",
     "language": "🌐 Taal",
     "method": "🕌 Berekeningsmethode",
-    "madhab": "Madhab",
-    "time_format": "Tijdnotatie",
-    "calendar": "Kalender",
+    "madhab": "⚖️ Madhab",
+    "time_format": "⏱️ Tijdnotatie",
+    "calendar": "🗓️ Kalender",
+    "date_format": "📅 Datumformaat",
+    "active_color": "🎨 Actieve kleur",
     "prayer_times": "🕐 Gebedstijden",
     "show_settings": "📋 Huidige instellingen tonen",
-    "exit": "🔙 Afsluiten"
+    "exit": "🔙 Afsluiten (Q)"
   },
   "prayers": {
     "fajr": "Fajr",
@@ -44,7 +48,8 @@
     "timezone_updated": "✓ Tijdzone bijgewerkt: {}",
     "prayer_times_header": "🕌 Gebedstijden",
     "time_label": "Tijd",
-    "date_label": "Datum"
+    "date_label": "Datum",
+    "select_timezone": "Selecteer tijdzone:"
   },
   "time": {
     "seconds_left": "over {} sec",

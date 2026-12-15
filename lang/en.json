@@ -4,15 +4,19 @@
   "menu": {
     "settings": "Settings menu:",
     "region": "🌍 Region",
-    "timezone_sync": "🕰️ Timezone Sync",
+    "timezone": "🕰️ Timezone",
+    "timezone_auto": "🔄 Auto Sync",
+    "timezone_manual": "✋ Manual Select",
     "language": "🌐 Language",
     "method": "🕌 Calculation Method",
-    "madhab": "Madhab",
-    "time_format": "Time Format",
-    "calendar": "Calendar",
+    "madhab": "⚖️ Madhab",
+    "time_format": "⏱️ Time Format",
+    "calendar": "🗓️ Calendar",
+    "date_format": "📅 Date Format",
+    "active_color": "🎨 Active Color",
     "prayer_times": "🕐 Prayer Times",
     "show_settings": "📋 Show Current Settings",
-    "exit": "🔙 Exit"
+    "exit": "🔙 Exit (Q)"
   },
   "prayers": {
     "fajr": "Fajr",
@@ -44,7 +48,8 @@
     "timezone_updated": "✓ Timezone updated: {}",
     "prayer_times_header": "🕌 Prayer Times",
     "time_label": "Time",
-    "date_label": "Date"
+    "date_label": "Date",
+    "select_timezone": "Select timezone:"
   },
   "time": {
     "seconds_left": "in {} sec",

@@ -4,15 +4,19 @@
   "menu": {
     "settings": "設定メニュー:",
     "region": "🌍 場所",
-    "timezone_sync": "🕰️ タイムゾーン同期",
+    "timezone": "🕰️ タイムゾーン",
+    "timezone_auto": "🔄 自動同期",
+    "timezone_manual": "✋ 手動選択",
     "language": "🌐 言語",
     "method": "🕌 計算方法",
-    "madhab": "マズハブ",
-    "time_format": "時刻形式",
-    "calendar": "暦",
+    "madhab": "⚖️ マズハブ",
+    "time_format": "⏱️ 時刻形式",
+    "calendar": "🗓️ 暦",
+    "date_format": "📅 日付形式",
+    "active_color": "🎨 アクティブな色",
     "prayer_times": "🕐 礼拝時間",
     "show_settings": "📋 現在の設定を表示",
-    "exit": "🔙 終了"
+    "exit": "🔙 終了 (Q)"
   },
   "prayers": {
     "fajr": "ファジュル",
@@ -44,7 +48,8 @@
     "timezone_updated": "✓ タイムゾーンを更新しました: {}",
     "prayer_times_header": "🕌 礼拝時間",
     "time_label": "時刻",
-    "date_label": "日付"
+    "date_label": "日付",
+    "select_timezone": "タイムゾーンを選択:"
   },
   "time": {
     "seconds_left": "あと{}秒",

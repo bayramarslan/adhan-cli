@@ -4,15 +4,19 @@
   "menu": {
     "settings": "설정 메뉴:",
     "region": "🌍 위치",
-    "timezone_sync": "🕰️ 시간대 동기화",
+    "timezone": "🕰️ 시간대",
+    "timezone_auto": "🔄 자동 동기화",
+    "timezone_manual": "✋ 수동 선택",
     "language": "🌐 언어",
     "method": "🕌 계산 방법",
-    "madhab": "마드합",
-    "time_format": "시간 형식",
-    "calendar": "달력",
+    "madhab": "⚖️ 마드합",
+    "time_format": "⏱️ 시간 형식",
+    "calendar": "🗓️ 달력",
+    "date_format": "📅 날짜 형식",
+    "active_color": "🎨 활성 색상",
     "prayer_times": "🕐 기도 시간",
     "show_settings": "📋 현재 설정 보기",
-    "exit": "🔙 종료"
+    "exit": "🔙 종료 (Q)"
   },
   "prayers": {
     "fajr": "파즈르",
@@ -44,7 +48,8 @@
     "timezone_updated": "✓ 시간대가 업데이트되었습니다: {}",
     "prayer_times_header": "🕌 기도 시간",
     "time_label": "시간",
-    "date_label": "날짜"
+    "date_label": "날짜",
+    "select_timezone": "시간대 선택:"
   },
   "time": {
     "seconds_left": "{}초 후",
