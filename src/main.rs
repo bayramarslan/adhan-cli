@@ -20,7 +20,7 @@ struct Args {
     #[arg(short, long, alias = "list")]
     times: bool,
     /// Use a different settings file
-    #[arg(long, value_name = "FILE")]
+    #[arg(long, value_name = "FILE", value_hint = clap::builder::ValueHint::FilePath)]
     config_file: Option<PathBuf>,
     /// Override latitude for this run (not saved)
     #[arg(long, value_name = "LAT", allow_negative_numbers = true)]
@@ -44,8 +44,11 @@ struct Args {
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..=366))]
     days: Option<u32>,
     /// Save the --times/--days output to a file instead of printing it
-    #[arg(long, value_name = "FILE")]
+    #[arg(long, value_name = "FILE", value_hint = clap::builder::ValueHint::FilePath)]
     output: Option<PathBuf>,
+    /// Print shell completion script to stdout and exit
+    #[arg(long, value_name = "SHELL")]
+    completion: Option<clap_complete::Shell>,
 }
 
 /// Print `text`, or write it to `path` (creating parent directories).
@@ -72,6 +75,48 @@ fn emit(text: String, output: &Option<PathBuf>) {
 
 fn main() {
     let args = Args::parse();
+    if let Some(shell) = args.completion {
+        // Attach concrete value lists so shells can complete them
+        // (method/madhab/lang/timezone names) instead of free text.
+        use clap::builder::PossibleValuesParser;
+        let lang_codes: Vec<String> = language::get_available_languages()
+            .into_iter()
+            .map(|(code, _)| code)
+            .collect();
+        let timezones: Vec<String> = chrono_tz::TZ_VARIANTS
+            .iter()
+            .map(|tz| tz.to_string())
+            .collect();
+        let mut cmd = <Args as clap::CommandFactory>::command()
+            .mut_arg("method", |a| {
+                a.value_parser(PossibleValuesParser::new(
+                    prayer::METHODS.iter().map(|(n, _)| *n).collect::<Vec<_>>(),
+                ))
+            })
+            .mut_arg("madhab", |a| {
+                a.value_parser(PossibleValuesParser::new(
+                    prayer::MADHABS.iter().map(|(n, _)| *n).collect::<Vec<_>>(),
+                ))
+            })
+            .mut_arg("lang", |a| {
+                a.value_parser(PossibleValuesParser::new(
+                    lang_codes
+                        .into_iter()
+                        .map(|s| &*Box::leak(s.into_boxed_str()))
+                        .collect::<Vec<_>>(),
+                ))
+            })
+            .mut_arg("timezone", |a| {
+                a.value_parser(PossibleValuesParser::new(
+                    timezones
+                        .into_iter()
+                        .map(|s| &*Box::leak(s.into_boxed_str()))
+                        .collect::<Vec<_>>(),
+                ))
+            });
+        clap_complete::generate(shell, &mut cmd, "adhan-cli", &mut std::io::stdout());
+        return;
+    }
     let mut settings = load_settings(args.config_file.as_ref());
     // One-off overrides: applied in memory only, never saved.
     if let Some(lat) = args.lat {
