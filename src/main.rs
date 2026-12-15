@@ -29,16 +29,16 @@ struct Args {
     #[arg(long, value_name = "LON", allow_negative_numbers = true)]
     lon: Option<f64>,
     /// Override calculation method for this run (not saved)
-    #[arg(long, value_name = "METHOD")]
+    #[arg(short = 'm', long, value_name = "METHOD")]
     method: Option<String>,
     /// Override timezone (IANA name) for this run (not saved)
-    #[arg(long, value_name = "TZ")]
+    #[arg(short = 'z', long, value_name = "TZ")]
     timezone: Option<String>,
     /// Override madhab (SHAFI/HANAFI) for this run (not saved)
-    #[arg(long, value_name = "MADHAB")]
+    #[arg(short = 'M', long, value_name = "MADHAB")]
     madhab: Option<String>,
     /// Override language for this run (not saved)
-    #[arg(long, value_name = "LANG")]
+    #[arg(short = 'l', long, value_name = "LANG")]
     lang: Option<String>,
     /// Show a table of the next N days (1-366)
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..=366))]
