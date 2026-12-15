@@ -3,9 +3,8 @@
 🕌 Prayer times in your terminal, written in Rust.
 Calculations use the [salah](https://github.com/insha/salah) crate.
 
-![CI](https://github.com/bayramarslan/adhan-cli/actions/workflows/ci.yml/badge.svg)
-![Latest release](https://img.shields.io/github/v/release/bayramarslan/adhan-cli)
-[![Download](https://img.shields.io/github/downloads/bayramarslan/adhan-cli/total)](https://github.com/bayramarslan/adhan-cli/releases)
+[![CI](https://github.com/bayramarslan/adhan-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/bayramarslan/adhan-cli/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/bayramarslan/adhan-cli)](https://github.com/bayramarslan/adhan-cli/releases)
 
 ## Prerequisites
 
