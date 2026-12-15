@@ -70,11 +70,13 @@ Options:
 - `adhan-cli -t` (`--times`, `--list`) — all prayer times for today
 - `adhan-cli -c` (`--config`) — interactive settings menu, in order:
   language (22 translations), region (country / city / district,
-  fetched from lokasyon.vercel.app), timezone sync, calculation
-  method, madhab (Shafi/Hanafi), 12h/24h time format and
-  Gregorian/Hijri (Umm al-Qura) calendar. Changing the region does
-  not change the timezone — run **Timezone Sync** afterwards to
-  resolve it from the new coordinates.
+  fetched from lokasyon.vercel.app), timezone (auto sync via API or
+  manual selection from the built-in IANA list), calculation
+  method, madhab (Shafi/Hanafi), 12h/24h time format,
+  Gregorian/Hijri (Umm al-Qura) calendar with short/long/iso date
+  formats, and the active-row color. Changing the region does not
+  change the timezone — run **Timezone → Auto Sync** (or Manual
+  Select) afterwards to resolve it from the new coordinates.
 - `--lat/--lon/--method/--timezone/--madhab/--lang` — one-off
   overrides for a single run; the settings file is not modified.
 - `--days N` — table of the next N days (prayers + date), e.g.
