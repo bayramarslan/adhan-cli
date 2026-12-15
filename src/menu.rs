@@ -185,7 +185,7 @@ pub fn config_menu(settings: &mut Settings) {
                     save_settings(settings, None);
                 }
             }
-            7 => show_prayer_times(settings, &lang),
+            7 => print!("{}", render_prayer_times(settings, &lang, true)),
             8 => {
                 println!("\n{}", lang.get("messages.current_settings"));
                 println!(
@@ -473,14 +473,15 @@ pub fn prayer_key(p: salah::prelude::Prayer) -> &'static str {
     }
 }
 
-pub fn show_prayer_times(settings: &Settings, lang: &LangData) {
+pub fn render_prayer_times(settings: &Settings, lang: &LangData, color: bool) -> String {
+    use std::fmt::Write as _;
+    let mut out = String::new();
     let tz = tz_of(settings);
     let now = now_in(settings);
     let day = match compute(settings, now.date_naive()) {
         Ok(d) => d,
         Err(e) => {
-            println!("Error calculating prayer times: {e}");
-            return;
+            return format!("Error calculating prayer times: {e}\n");
         }
     };
     let header = lang.get("messages.prayer_times_header");
@@ -503,16 +504,18 @@ pub fn show_prayer_times(settings: &Settings, lang: &LangData) {
         .map(|(name, _)| unicode_width::UnicodeWidthStr::width(name.as_str()))
         .max()
         .unwrap_or(0);
-    println!("📍 {}", settings.region.district);
-    println!(
+    writeln!(out, "📍 {}", settings.region.district).unwrap();
+    writeln!(
+        out,
         "📅 {} {}",
         fmt_date(settings, now.date_naive()),
         fmt_time(settings, &now)
-    );
-    println!("{header}");
+    )
+    .unwrap();
+    writeln!(out, "{header}").unwrap();
     // Rule spans the longest rendered row: one leading space + widest
     // name + " : " + time + the current-period marker suffix (" ◀").
-    println!("{}", "-".repeat(width + 11));
+    writeln!(out, "{}", "-".repeat(width + 11)).unwrap();
     // The period currently in progress (last prayer at or before now),
     // marked by a left-pointing arrow after its time.
     let current = rows.iter().rposition(|(_, local)| *local <= now);
@@ -520,32 +523,107 @@ pub fn show_prayer_times(settings: &Settings, lang: &LangData) {
     for (i, (name, local)) in rows.iter().enumerate() {
         let pad = " ".repeat(width - unicode_width::UnicodeWidthStr::width(name.as_str()));
         let marker = if Some(i) == current {
-            format!(" {}", console::Style::new().green().apply_to("◀"))
+            if color {
+                format!(" {}", console::Style::new().green().apply_to("◀"))
+            } else {
+                " ◀".to_string()
+            }
         } else {
             String::new()
         };
         if *local > now && !marked {
             let d = Duration::seconds((*local - now).num_seconds());
-            println!(
+            writeln!(
+                out,
                 " {name}{pad} : {} ⏰️ {}",
                 fmt_time(settings, local),
                 format_time_delta(d.to_std().unwrap_or_default(), lang)
-            );
+            )
+            .unwrap();
             marked = true;
         } else {
-            println!(" {name}{pad} : {}{marker}", fmt_time(settings, local));
+            writeln!(out, " {name}{pad} : {}{marker}", fmt_time(settings, local)).unwrap();
         }
     }
     if !marked {
         if let Some(fajr) = tomorrow_fajr(settings, now) {
-            println!();
+            writeln!(out).unwrap();
             let d = Duration::seconds((fajr - now).num_seconds());
-            println!(
+            writeln!(
+                out,
                 "{} : {} ⏰️ {}",
                 lang.get("prayers.fajr"),
                 fmt_time(settings, &fajr),
                 format_time_delta(d.to_std().unwrap_or_default(), lang)
-            );
+            )
+            .unwrap();
         }
     }
+    out
+}
+
+/// Multi-day table: `# | Fajr | Sunrise | Dhuhr | Asr | Maghrib | Isha | Date`
+/// (prayer and date headers localized), one row per day starting today.
+pub fn build_table(settings: &Settings, lang: &LangData, days: u32) -> Result<String, String> {
+    use std::fmt::Write as _;
+    let tz = tz_of(settings);
+    let today = now_in(settings).date_naive();
+    let mut header: Vec<String> = vec!["#".to_string()];
+    for p in ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"] {
+        header.push(lang.get(&format!("prayers.{p}")));
+    }
+    header.push(lang.get("messages.date_label"));
+
+    let mut rows: Vec<Vec<String>> = Vec::new();
+    for offset in 0..days {
+        let date = today + Duration::days(offset as i64);
+        let day = compute(settings, date)?;
+        let mut row = vec![format!("{}", offset + 1)];
+        for (_, t) in &day.0 {
+            row.push(fmt_time(settings, &in_tz(*t, tz)));
+        }
+        row.push(fmt_date(settings, date));
+        rows.push(row);
+    }
+
+    let cols = header.len();
+    let widths: Vec<usize> = (0..cols)
+        .map(|c| {
+            std::iter::once(header[c].as_str())
+                .chain(rows.iter().map(|r| r[c].as_str()))
+                .map(unicode_width::UnicodeWidthStr::width)
+                .max()
+                .unwrap_or(0)
+        })
+        .collect();
+    let render = |cells: &[String]| -> String {
+        cells
+            .iter()
+            .enumerate()
+            .map(|(c, cell)| {
+                format!(
+                    "{}{}",
+                    cell,
+                    " ".repeat(widths[c] - unicode_width::UnicodeWidthStr::width(cell.as_str()))
+                )
+            })
+            .collect::<Vec<_>>()
+            .join(" | ")
+    };
+    let mut out = String::new();
+    writeln!(out, "{}", render(&header)).unwrap();
+    writeln!(
+        out,
+        "{}",
+        widths
+            .iter()
+            .map(|w| "-".repeat(*w))
+            .collect::<Vec<_>>()
+            .join("-+-")
+    )
+    .unwrap();
+    for row in &rows {
+        writeln!(out, "{}", render(row)).unwrap();
+    }
+    Ok(out)
 }

@@ -43,7 +43,8 @@
     "resolving_timezone": "Menentukan zona waktu...",
     "timezone_updated": "✓ Zona waktu diperbarui: {}",
     "prayer_times_header": "🕌 Waktu salat",
-    "time_label": "Waktu"
+    "time_label": "Waktu",
+    "date_label": "Tanggal"
   },
   "time": {
     "seconds_left": "dalam {} dtk",

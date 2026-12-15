@@ -43,7 +43,8 @@
     "resolving_timezone": "Resolviendo zona horaria...",
     "timezone_updated": "✓ Zona horaria actualizada: {}",
     "prayer_times_header": "🕌 Horarios de oración",
-    "time_label": "Hora"
+    "time_label": "Hora",
+    "date_label": "Fecha"
   },
   "time": {
     "seconds_left": "en {} s",

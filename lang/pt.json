@@ -43,7 +43,8 @@
     "resolving_timezone": "A resolver o fuso horário...",
     "timezone_updated": "✓ Fuso horário atualizado: {}",
     "prayer_times_header": "🕌 Horários das orações",
-    "time_label": "Hora"
+    "time_label": "Hora",
+    "date_label": "Data"
   },
   "time": {
     "seconds_left": "em {} s",

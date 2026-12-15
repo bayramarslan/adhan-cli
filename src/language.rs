@@ -116,6 +116,7 @@ mod tests {
         "messages.select_method",
         "messages.network_error",
         "messages.prayer_times_header",
+        "messages.date_label",
         "time.seconds_left",
         "time.minutes_left",
         "time.hours_left",

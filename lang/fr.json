@@ -43,7 +43,8 @@
     "resolving_timezone": "Résolution du fuseau horaire...",
     "timezone_updated": "✓ Fuseau horaire mis à jour : {}",
     "prayer_times_header": "🕌 Horaires des prières",
-    "time_label": "Heure"
+    "time_label": "Heure",
+    "date_label": "Date"
   },
   "time": {
     "seconds_left": "dans {} s",

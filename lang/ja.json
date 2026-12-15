@@ -43,7 +43,8 @@
     "resolving_timezone": "タイムゾーンを解決中...",
     "timezone_updated": "✓ タイムゾーンを更新しました: {}",
     "prayer_times_header": "🕌 礼拝時間",
-    "time_label": "時刻"
+    "time_label": "時刻",
+    "date_label": "日付"
   },
   "time": {
     "seconds_left": "あと{}秒",

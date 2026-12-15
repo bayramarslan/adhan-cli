@@ -43,7 +43,8 @@
     "resolving_timezone": "Tijdzone bepalen...",
     "timezone_updated": "✓ Tijdzone bijgewerkt: {}",
     "prayer_times_header": "🕌 Gebedstijden",
-    "time_label": "Tijd"
+    "time_label": "Tijd",
+    "date_label": "Datum"
   },
   "time": {
     "seconds_left": "over {} sec",

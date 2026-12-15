@@ -43,7 +43,8 @@
     "resolving_timezone": "Slår upp tidszon...",
     "timezone_updated": "✓ Tidszon uppdaterad: {}",
     "prayer_times_header": "🕌 Bönetider",
-    "time_label": "Tid"
+    "time_label": "Tid",
+    "date_label": "Datum"
   },
   "time": {
     "seconds_left": "om {} sek",

@@ -43,7 +43,8 @@
     "resolving_timezone": "Demjimêr tê diyarkirin...",
     "timezone_updated": "✓ Demjimêr hat nûkirin: {}",
     "prayer_times_header": "🕌 Demên nimêjê",
-    "time_label": "Dem"
+    "time_label": "Dem",
+    "date_label": "Dîrok"
   },
   "time": {
     "seconds_left": "{} sn sonra",

@@ -43,7 +43,8 @@
     "resolving_timezone": "Określanie strefy czasowej...",
     "timezone_updated": "✓ Zaktualizowano strefę czasową: {}",
     "prayer_times_header": "🕌 Czasy modlitw",
-    "time_label": "Godzina"
+    "time_label": "Godzina",
+    "date_label": "Data"
   },
   "time": {
     "seconds_left": "za {} s",

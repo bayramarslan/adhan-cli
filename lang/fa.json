@@ -43,7 +43,8 @@
     "resolving_timezone": "در حال تعیین منطقه زمانی...",
     "timezone_updated": "✓ منطقه زمانی به‌روز شد: {}",
     "prayer_times_header": "🕌 اوقات نماز",
-    "time_label": "زمان"
+    "time_label": "زمان",
+    "date_label": "تاریخ"
   },
   "time": {
     "seconds_left": "{} ث دیگر",

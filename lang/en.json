@@ -43,7 +43,8 @@
     "resolving_timezone": "Resolving timezone...",
     "timezone_updated": "✓ Timezone updated: {}",
     "prayer_times_header": "🕌 Prayer Times",
-    "time_label": "Time"
+    "time_label": "Time",
+    "date_label": "Date"
   },
   "time": {
     "seconds_left": "in {} sec",

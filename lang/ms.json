@@ -43,7 +43,8 @@
     "resolving_timezone": "Menyelesaikan zon waktu...",
     "timezone_updated": "✓ Zon waktu dikemas kini: {}",
     "prayer_times_header": "🕌 Waktu solat",
-    "time_label": "Masa"
+    "time_label": "Masa",
+    "date_label": "Tarikh"
   },
   "time": {
     "seconds_left": "dalam {} saat",

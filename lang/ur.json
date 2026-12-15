@@ -43,7 +43,8 @@
     "resolving_timezone": "ٹائم زون کا تعین کیا جا رہا ہے...",
     "timezone_updated": "✓ ٹائم زون اپ ڈیٹ ہو گیا: {}",
     "prayer_times_header": "🕌 نماز کے اوقات",
-    "time_label": "وقت"
+    "time_label": "وقت",
+    "date_label": "تاریخ"
   },
   "time": {
     "seconds_left": "{} سیکنڈ میں",

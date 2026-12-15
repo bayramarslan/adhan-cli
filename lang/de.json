@@ -43,7 +43,8 @@
     "resolving_timezone": "Zeitzone wird ermittelt...",
     "timezone_updated": "✓ Zeitzone aktualisiert: {}",
     "prayer_times_header": "🕌 Gebetszeiten",
-    "time_label": "Zeit"
+    "time_label": "Zeit",
+    "date_label": "Datum"
   },
   "time": {
     "seconds_left": "in {} Sek.",

@@ -43,7 +43,8 @@
     "resolving_timezone": "Zaman dilimi belirleniyor...",
     "timezone_updated": "✓ Zaman dilimi güncellendi: {}",
     "prayer_times_header": "🕌 Namaz Vakitleri",
-    "time_label": "Saat"
+    "time_label": "Saat",
+    "date_label": "Tarih"
   },
   "time": {
     "seconds_left": "{} sn sonra",

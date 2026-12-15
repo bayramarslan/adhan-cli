@@ -43,7 +43,8 @@
     "resolving_timezone": "টাইমজোন নির্ধারণ করা হচ্ছে...",
     "timezone_updated": "✓ টাইমজোন আপডেট করা হয়েছে: {}",
     "prayer_times_header": "🕌 নামাজের সময়",
-    "time_label": "সময়"
+    "time_label": "সময়",
+    "date_label": "তারিখ"
   },
   "time": {
     "seconds_left": "{} সে. পরে",

@@ -43,7 +43,8 @@
     "resolving_timezone": "समय क्षेत्र निर्धारित किया जा रहा है...",
     "timezone_updated": "✓ समय क्षेत्र अपडेट किया गया: {}",
     "prayer_times_header": "🕌 नमाज़ के समय",
-    "time_label": "समय"
+    "time_label": "समय",
+    "date_label": "तिथि"
   },
   "time": {
     "seconds_left": "{} से. में",

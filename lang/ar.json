@@ -43,7 +43,8 @@
     "resolving_timezone": "جارٍ تحديد المنطقة الزمنية...",
     "timezone_updated": "✓ تم تحديث المنطقة الزمنية: {}",
     "prayer_times_header": "🕌 أوقات الصلاة",
-    "time_label": "الوقت"
+    "time_label": "الوقت",
+    "date_label": "التاريخ"
   },
   "time": {
     "seconds_left": "بعد {} ث",

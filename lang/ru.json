@@ -43,7 +43,8 @@
     "resolving_timezone": "Определение часового пояса...",
     "timezone_updated": "✓ Часовой пояс обновлён: {}",
     "prayer_times_header": "🕌 Время намаза",
-    "time_label": "Время"
+    "time_label": "Время",
+    "date_label": "Дата"
   },
   "time": {
     "seconds_left": "через {} с",

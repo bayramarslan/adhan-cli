@@ -43,7 +43,8 @@
     "resolving_timezone": "시간대 확인 중...",
     "timezone_updated": "✓ 시간대가 업데이트되었습니다: {}",
     "prayer_times_header": "🕌 기도 시간",
-    "time_label": "시간"
+    "time_label": "시간",
+    "date_label": "날짜"
   },
   "time": {
     "seconds_left": "{}초 후",

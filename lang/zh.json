@@ -43,7 +43,8 @@
     "resolving_timezone": "正在确定时区...",
     "timezone_updated": "✓ 时区已更新: {}",
     "prayer_times_header": "🕌 礼拜时间",
-    "time_label": "时间"
+    "time_label": "时间",
+    "date_label": "日期"
   },
   "time": {
     "seconds_left": "{}秒后",
