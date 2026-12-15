@@ -9,25 +9,28 @@ pub fn http_client() -> &'static reqwest::blocking::Client {
 }
 
 /// Resolve the IANA timezone for coordinates via a lookup API.
-/// Falls back to Europe/Istanbul on any failure.
-pub fn get_timezone(lat: f64, lon: f64) -> String {
+/// Returns `None` on any network/parse failure (callers decide the fallback:
+/// keep the current timezone, or pick manually from the built-in list).
+pub fn resolve_timezone_api(lat: f64, lon: f64) -> Option<String> {
     let url = format!("https://timeapi.io/api/TimeZone/coordinate?latitude={lat}&longitude={lon}");
-    let fallback = || "Europe/Istanbul".to_string();
-    let Ok(resp) = http_client()
+    let resp = http_client()
         .get(&url)
         .timeout(Duration::from_secs(3))
         .send()
-    else {
-        return fallback();
-    };
-    let Ok(json) = resp.json::<serde_json::Value>() else {
-        return fallback();
-    };
+        .ok()?;
+    let json = resp.json::<serde_json::Value>().ok()?;
     json.get("timeZone")
         .and_then(|v| v.as_str())
         .filter(|s| !s.is_empty())
         .map(str::to_string)
-        .unwrap_or_else(fallback)
+}
+
+/// All IANA timezone names (built-in list, no network needed).
+pub fn all_timezones() -> Vec<String> {
+    chrono_tz::TZ_VARIANTS
+        .iter()
+        .map(|tz| tz.to_string())
+        .collect()
 }
 
 /// Remaining-time rules (ceil minutes above 60s):

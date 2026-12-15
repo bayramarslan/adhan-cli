@@ -1,7 +1,9 @@
 use crate::language::{get_available_languages, load_language, LangData};
 use crate::prayer::{compute, in_tz, now_in, tz_of, MADHABS, METHODS};
 use crate::settings::{save_settings, Settings};
-use crate::utils::{fold_tr, format_time_delta, fuzzy_score_tr, get_timezone, http_client};
+use crate::utils::{
+    all_timezones, fold_tr, format_time_delta, fuzzy_score_tr, http_client, resolve_timezone_api,
+};
 use chrono::{DateTime, Datelike, Duration};
 use console::{Key, Term};
 use dialoguer::{theme::ColorfulTheme, Select};
@@ -9,6 +11,26 @@ use serde_json::Value;
 
 fn theme() -> ColorfulTheme {
     ColorfulTheme::default()
+}
+
+/// Selectable colors for the current prayer row (256-color codes; None = plain).
+const ACTIVE_COLORS: &[(&str, Option<u8>)] = &[
+    ("green", Some(82)),
+    ("yellow", Some(220)),
+    ("cyan", Some(45)),
+    ("magenta", Some(201)),
+    ("red", Some(196)),
+    ("blue", Some(39)),
+    ("white", Some(255)),
+    ("none", None),
+];
+
+fn active_style(settings: &Settings) -> Option<console::Style> {
+    ACTIVE_COLORS
+        .iter()
+        .find(|(name, _)| *name == settings.active_color)
+        .and_then(|(_, code)| *code)
+        .map(|code| console::Style::new().color256(code))
 }
 
 fn select(prompt: &str, items: &[String], default: usize) -> Option<usize> {
@@ -22,10 +44,14 @@ fn select(prompt: &str, items: &[String], default: usize) -> Option<usize> {
 }
 /// Turkish-aware fuzzy selector (dialoguer's matcher cannot fold U+0130 to `i`).
 fn fuzzy(prompt: &str, items: &[String]) -> Option<usize> {
+    fuzzy_with_default(prompt, items, 0)
+}
+
+fn fuzzy_with_default(prompt: &str, items: &[String], default: usize) -> Option<usize> {
     let term = Term::stderr();
     let folded_items: Vec<String> = items.iter().map(|s| fold_tr(s)).collect();
     let mut search = String::new();
-    let mut sel = 0usize;
+    let mut sel = default;
     loop {
         let pattern = fold_tr(&search);
         let mut filtered: Vec<(usize, i64)> = folded_items
@@ -41,7 +67,9 @@ fn fuzzy(prompt: &str, items: &[String]) -> Option<usize> {
         let _ = term.clear_screen();
         let _ = term.write_line(&format!("? {prompt} {search}_"));
         let rows = (term.size().0 as usize).saturating_sub(2).clamp(3, 15);
-        for (vi, (idx, _)) in filtered.iter().enumerate().take(rows) {
+        // Keep the selected entry visible in the window.
+        let start = if sel >= rows { sel + 1 - rows } else { 0 };
+        for (vi, (idx, _)) in filtered.iter().enumerate().skip(start).take(rows) {
             let marker = if vi == sel { ">" } else { " " };
             let _ = term.write_line(&format!("{marker} {}", items[*idx]));
         }
@@ -96,11 +124,13 @@ pub fn config_menu(settings: &mut Settings) {
         let items: Vec<String> = [
             "menu.language",
             "menu.region",
-            "menu.timezone_sync",
+            "menu.timezone",
             "menu.method",
             "menu.madhab",
             "menu.time_format",
             "menu.calendar",
+            "menu.date_format",
+            "menu.active_color",
             "menu.prayer_times",
             "menu.show_settings",
             "menu.exit",
@@ -112,17 +142,6 @@ pub fn config_menu(settings: &mut Settings) {
             break;
         };
         match choice {
-            1 => select_region(settings, &lang),
-            2 => {
-                println!("{}", lang.get("messages.resolving_timezone"));
-                let timezone = get_timezone(settings.region.lat, settings.region.lon);
-                settings.region.timezone = timezone;
-                save_settings(settings, None);
-                println!(
-                    "{}",
-                    lang.fmt("messages.timezone_updated", &[&settings.region.timezone])
-                );
-            }
             0 => {
                 let avail = get_available_languages();
                 let labels: Vec<String> = avail.iter().map(|(c, n)| format!("{c} - {n}")).collect();
@@ -130,13 +149,53 @@ pub fn config_menu(settings: &mut Settings) {
                     .iter()
                     .position(|(c, _)| c == &settings.language)
                     .unwrap_or(0);
-                if let Some(i) = select(&lang.get("messages.select_language"), &labels, cur) {
+                if let Some(i) =
+                    fuzzy_with_default(&lang.get("messages.select_language"), &labels, cur)
+                {
                     settings.language = avail[i].0.clone();
                     save_settings(settings, None);
                     if let Ok(l) = load_language(&settings.language) {
                         println!("{}", l.get("messages.language_updated"));
                         lang = l;
                     }
+                }
+            }
+            1 => select_region(settings, &lang),
+            2 => {
+                let sub = [
+                    lang.get("menu.timezone_auto"),
+                    lang.get("menu.timezone_manual"),
+                ];
+                match select(&lang.get("menu.timezone"), &sub, 0) {
+                    Some(0) => {
+                        println!("{}", lang.get("messages.resolving_timezone"));
+                        match resolve_timezone_api(settings.region.lat, settings.region.lon) {
+                            Some(timezone) => {
+                                settings.region.timezone = timezone;
+                                save_settings(settings, None);
+                                println!(
+                                    "{}",
+                                    lang.fmt(
+                                        "messages.timezone_updated",
+                                        &[&settings.region.timezone]
+                                    )
+                                );
+                            }
+                            None => println!("{}", lang.get("messages.network_error")),
+                        }
+                    }
+                    Some(1) => {
+                        let zones = all_timezones();
+                        if let Some(i) = fuzzy(&lang.get("messages.select_timezone"), &zones) {
+                            settings.region.timezone = zones[i].clone();
+                            save_settings(settings, None);
+                            println!(
+                                "{}",
+                                lang.fmt("messages.timezone_updated", &[&settings.region.timezone])
+                            );
+                        }
+                    }
+                    _ => {}
                 }
             }
             3 => {
@@ -185,8 +244,30 @@ pub fn config_menu(settings: &mut Settings) {
                     save_settings(settings, None);
                 }
             }
-            7 => print!("{}", render_prayer_times(settings, &lang, true)),
+            7 => {
+                let items = ["short".to_string(), "long".to_string(), "iso".to_string()];
+                let cur = items
+                    .iter()
+                    .position(|v| *v == settings.date_format)
+                    .unwrap_or(0);
+                if let Some(i) = select(&lang.get("menu.date_format"), &items, cur) {
+                    settings.date_format = items[i].clone();
+                    save_settings(settings, None);
+                }
+            }
             8 => {
+                let items: Vec<String> = ACTIVE_COLORS.iter().map(|(n, _)| n.to_string()).collect();
+                let cur = items
+                    .iter()
+                    .position(|v| *v == settings.active_color)
+                    .unwrap_or(0);
+                if let Some(i) = select(&lang.get("menu.active_color"), &items, cur) {
+                    settings.active_color = items[i].clone();
+                    save_settings(settings, None);
+                }
+            }
+            9 => print!("{}", render_prayer_times(settings, &lang, true)),
+            10 => {
                 println!("\n{}", lang.get("messages.current_settings"));
                 println!(
                     "{}",
@@ -205,6 +286,11 @@ pub fn config_menu(settings: &mut Settings) {
                 println!("{}: {}", lang.get("menu.time_format"), settings.time_format);
                 println!("{}: {}", lang.get("menu.calendar"), settings.calendar);
                 println!(
+                    "{}: {}",
+                    lang.get("menu.active_color"),
+                    settings.active_color
+                );
+                println!(
                     "{}",
                     lang.fmt("messages.timezone_label", &[&settings.region.timezone])
                 );
@@ -219,6 +305,7 @@ const API: &str = "https://lokasyon.vercel.app";
 fn fetch_json(url: &str) -> Result<Value, String> {
     http_client()
         .get(url)
+        .timeout(std::time::Duration::from_secs(10))
         .send()
         .map_err(|e| e.to_string())?
         .error_for_status()
@@ -238,8 +325,8 @@ fn label(o: &Value) -> String {
     }
 }
 
-fn pick<'a>(list: &'a [Value], labels: &[String], prompt: &str) -> Option<&'a Value> {
-    fuzzy(prompt, labels).map(|i| &list[i])
+fn pick_index(labels: &[String], prompt: &str) -> Option<usize> {
+    fuzzy(prompt, labels)
 }
 
 fn select_region(settings: &mut Settings, lang: &LangData) {
@@ -252,10 +339,10 @@ fn select_region(settings: &mut Settings, lang: &LangData) {
         }
     };
     let names: Vec<String> = countries.iter().map(label).collect();
-    let Some(country) = pick(&countries, &names, &lang.get("messages.select_country")).cloned()
-    else {
+    let Some(country_idx) = pick_index(&names, &lang.get("messages.select_country")) else {
         return;
     };
+    let country = &countries[country_idx];
     let Some(cid) = country.get("id").cloned() else {
         return;
     };
@@ -269,9 +356,10 @@ fn select_region(settings: &mut Settings, lang: &LangData) {
         }
     };
     let names: Vec<String> = cities.iter().map(label).collect();
-    let Some(city) = pick(&cities, &names, &lang.get("messages.select_city")).cloned() else {
+    let Some(city_idx) = pick_index(&names, &lang.get("messages.select_city")) else {
         return;
     };
+    let city = &cities[city_idx];
     let Some(city_id) = city.get("id").cloned() else {
         return;
     };
@@ -293,10 +381,10 @@ fn select_region(settings: &mut Settings, lang: &LangData) {
                 .to_string()
         })
         .collect();
-    let Some(district) = pick(&districts, &names, &lang.get("messages.select_district")).cloned()
-    else {
+    let Some(district_idx) = pick_index(&names, &lang.get("messages.select_district")) else {
         return;
     };
+    let district = &districts[district_idx];
 
     let lat: f64 = district
         .get("latitude")
@@ -316,11 +404,11 @@ fn select_region(settings: &mut Settings, lang: &LangData) {
         .unwrap_or("")
         .to_string();
 
-    // Timezone is intentionally not synced here; use the Timezone Sync menu item.
+    // Timezone is intentionally not synced here; use Timezone > Auto Sync (or Manual Select).
     let timezone = settings.region.timezone.clone();
     settings.region = crate::settings::Region {
-        country: label(&country),
-        city: label(&city),
+        country: label(country),
+        city: label(city),
         district: district_name.clone(),
         lat,
         lon,
@@ -331,7 +419,7 @@ fn select_region(settings: &mut Settings, lang: &LangData) {
         "{}",
         lang.fmt(
             "messages.location_updated",
-            &[&district_name, &label(&city), &label(&country)]
+            &[&district_name, &label(city), &label(country)]
         )
     );
 }
@@ -353,19 +441,33 @@ fn fmt_time(settings: &Settings, at: &DateTime<chrono_tz::Tz>) -> String {
     }
 }
 
-/// Date per settings: Gregorian `15.12.2026`, or Umm al-Qura Hijri
-/// `27.06.1448 AH` (numeric, locale-neutral).
+fn fmt_gregorian(settings: &Settings, date: chrono::NaiveDate) -> String {
+    match settings.date_format.as_str() {
+        "long" => date.format("%d %B %Y").to_string(),
+        "iso" => date.format("%Y-%m-%d").to_string(),
+        _ => date.format("%d.%m.%Y").to_string(),
+    }
+}
+
+/// Date per settings: calendar (Gregorian/Umm al-Qura Hijri) crossed with
+/// date format — short `15.12.2026` / `06.07.1448 AH`, long
+/// `15 December 2026` / `6 Rajab 1448 AH`, iso `2026-12-15` / `1448-07-06 AH`.
 fn fmt_date(settings: &Settings, date: chrono::NaiveDate) -> String {
     if settings.calendar == "hijri" {
         match hijridate::Gregorian::new(date.year(), date.month() as u8, date.day() as u8) {
             Ok(g) => {
-                let (y, m, d) = g.to_hijri().datetuple();
-                format!("{d:02}.{m:02}.{y} AH")
+                let h = g.to_hijri();
+                let (y, m, d) = h.datetuple();
+                match settings.date_format.as_str() {
+                    "long" => format!("{} {} {} AH", d, h.month_name(), y),
+                    "iso" => format!("{y:04}-{m:02}-{d:02} AH"),
+                    _ => format!("{d:02}.{m:02}.{y} AH"),
+                }
             }
-            Err(_) => date.format("%d.%m.%Y").to_string(),
+            Err(_) => fmt_gregorian(settings, date),
         }
     } else {
-        date.format("%d.%m.%Y").to_string()
+        fmt_gregorian(settings, date)
     }
 }
 
@@ -431,8 +533,7 @@ pub fn show_next_prayer(settings: &Settings, lang: &LangData) {
     let pad = |name: &str| " ".repeat(width - unicode_width::UnicodeWidthStr::width(name));
     let clock_label = lang.get("messages.time_label");
     println!(
-        "{} {}{} : {}",
-        "⏳️",
+        "⏳️ {}{} : {}",
         clock_label,
         " ".repeat(
             width.saturating_sub(unicode_width::UnicodeWidthStr::width(clock_label.as_str()))
@@ -440,13 +541,17 @@ pub fn show_next_prayer(settings: &Settings, lang: &LangData) {
         fmt_time(settings, &now)
     );
     if let Some((cp, name, at)) = &current {
+        let arrow = match active_style(settings) {
+            Some(style) => style.apply_to("◀").to_string(),
+            None => "◀".to_string(),
+        };
         println!(
             "{} {}{} : {} {}",
             prayer_emoji(*cp),
             name,
             pad(name),
             fmt_time(settings, at),
-            console::Style::new().green().apply_to("◀")
+            arrow
         );
     }
     let d = Duration::seconds((next_at - now).num_seconds());
@@ -522,11 +627,11 @@ pub fn render_prayer_times(settings: &Settings, lang: &LangData, color: bool) ->
     let mut marked = false;
     for (i, (name, local)) in rows.iter().enumerate() {
         let pad = " ".repeat(width - unicode_width::UnicodeWidthStr::width(name.as_str()));
+        let style = active_style(settings);
         let marker = if Some(i) == current {
-            if color {
-                format!(" {}", console::Style::new().green().apply_to("◀"))
-            } else {
-                " ◀".to_string()
+            match (color, &style) {
+                (true, Some(s)) => format!(" {}", s.apply_to("◀")),
+                _ => " ◀".to_string(),
             }
         } else {
             String::new()
@@ -542,17 +647,27 @@ pub fn render_prayer_times(settings: &Settings, lang: &LangData, color: bool) ->
             .unwrap();
             marked = true;
         } else {
-            writeln!(out, " {name}{pad} : {}{marker}", fmt_time(settings, local)).unwrap();
+            let line = format!(" {name}{pad} : {}{marker}", fmt_time(settings, local));
+            if color && Some(i) == current {
+                match style {
+                    Some(s) => writeln!(out, "{}", s.apply_to(line)).unwrap(),
+                    None => writeln!(out, "{line}").unwrap(),
+                }
+            } else {
+                writeln!(out, "{line}").unwrap();
+            }
         }
     }
     if !marked {
         if let Some(fajr) = tomorrow_fajr(settings, now) {
             writeln!(out).unwrap();
             let d = Duration::seconds((fajr - now).num_seconds());
+            let fajr_name = lang.get("prayers.fajr");
+            let fajr_pad =
+                " ".repeat(width - unicode_width::UnicodeWidthStr::width(fajr_name.as_str()));
             writeln!(
                 out,
-                "{} : {} ⏰️ {}",
-                lang.get("prayers.fajr"),
+                " {fajr_name}{fajr_pad} : {} ⏰️ {}",
                 fmt_time(settings, &fajr),
                 format_time_delta(d.to_std().unwrap_or_default(), lang)
             )
