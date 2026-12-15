@@ -31,11 +31,27 @@ fn de_f64_lenient<'de, D: Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
     }
 }
 
+fn default_madhab() -> String {
+    "SHAFI".into()
+}
+fn default_time_format() -> String {
+    "24h".into()
+}
+fn default_calendar() -> String {
+    "gregorian".into()
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Settings {
     pub language: String,
     pub region: Region,
     pub method: String,
+    #[serde(default = "default_madhab")]
+    pub madhab: String,
+    #[serde(default = "default_time_format")]
+    pub time_format: String,
+    #[serde(default = "default_calendar")]
+    pub calendar: String,
 }
 
 /// Language from the environment locale (`LC_ALL`, `LC_MESSAGES`, `LANG`,
@@ -85,6 +101,9 @@ impl Default for Settings {
                 timezone: "Europe/Istanbul".into(),
             },
             method: "TURKEY".into(),
+            madhab: default_madhab(),
+            time_format: default_time_format(),
+            calendar: default_calendar(),
         }
     }
 }
@@ -172,6 +191,15 @@ fn validate(s: &Settings) -> Result<(), String> {
     }
     if !(-180.0..=180.0).contains(&s.region.lon) {
         return Err("Invalid longitude".into());
+    }
+    if !["SHAFI", "HANAFI"].contains(&s.madhab.as_str()) {
+        return Err("Invalid madhab".into());
+    }
+    if !["24h", "12h"].contains(&s.time_format.as_str()) {
+        return Err("Invalid time format".into());
+    }
+    if !["gregorian", "hijri"].contains(&s.calendar.as_str()) {
+        return Err("Invalid calendar".into());
     }
     Ok(())
 }

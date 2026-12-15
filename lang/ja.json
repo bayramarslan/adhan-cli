@@ -7,6 +7,9 @@
     "timezone_sync": "🕰️ タイムゾーン同期",
     "language": "🌐 言語",
     "method": "🕌 計算方法",
+    "madhab": "マズハブ",
+    "time_format": "時刻形式",
+    "calendar": "暦",
     "prayer_times": "🕐 礼拝時間",
     "show_settings": "📋 現在の設定を表示",
     "exit": "🔙 終了"

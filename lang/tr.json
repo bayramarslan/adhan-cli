@@ -7,6 +7,9 @@
     "timezone_sync": "🕰️ Zaman Dilimi Eşitle",
     "language": "🌐 Dil",
     "method": "🕌 Hesaplama Yöntemi",
+    "madhab": "Mezhep",
+    "time_format": "Saat Biçimi",
+    "calendar": "Takvim",
     "prayer_times": "🕐 Namaz Vakitleri",
     "show_settings": "📋 Mevcut Ayarları Göster",
     "exit": "🔙 Çıkış (Q)"

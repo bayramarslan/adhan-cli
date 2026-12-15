@@ -39,6 +39,16 @@ mod tests {
     }
 }
 
+pub const MADHABS: &[(&str, Madhab)] = &[("SHAFI", Madhab::Shafi), ("HANAFI", Madhab::Hanafi)];
+
+pub fn madhab_of(name: &str) -> Result<Madhab, String> {
+    MADHABS
+        .iter()
+        .find(|(n, _)| *n == name)
+        .map(|(_, m)| *m)
+        .ok_or_else(|| format!("Unknown madhab: {name}"))
+}
+
 pub fn salah_method(name: &str) -> Result<Method, String> {
     METHODS
         .iter()
@@ -60,7 +70,10 @@ const DAY_PRAYERS: [Prayer; 6] = [
 
 pub fn compute(settings: &Settings, date: NaiveDate) -> Result<DayTimes, String> {
     let coords = Coordinates::new(settings.region.lat, settings.region.lon);
-    let params = Configuration::with(salah_method(&settings.method)?, Madhab::Shafi);
+    let params = Configuration::with(
+        salah_method(&settings.method)?,
+        madhab_of(&settings.madhab)?,
+    );
     let pt = PrayerSchedule::new()
         .on(date)
         .for_location(coords)

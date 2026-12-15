@@ -1,8 +1,8 @@
 use crate::language::{get_available_languages, load_language, LangData};
-use crate::prayer::{compute, in_tz, now_in, tz_of, METHODS};
+use crate::prayer::{compute, in_tz, now_in, tz_of, MADHABS, METHODS};
 use crate::settings::{save_settings, Settings};
 use crate::utils::{fold_tr, format_time_delta, fuzzy_score_tr, get_timezone, http_client};
-use chrono::{DateTime, Duration};
+use chrono::{DateTime, Datelike, Duration};
 use console::{Key, Term};
 use dialoguer::{theme::ColorfulTheme, Select};
 use serde_json::Value;
@@ -98,6 +98,9 @@ pub fn config_menu(settings: &mut Settings) {
             "menu.region",
             "menu.timezone_sync",
             "menu.method",
+            "menu.madhab",
+            "menu.time_format",
+            "menu.calendar",
             "menu.prayer_times",
             "menu.show_settings",
             "menu.exit",
@@ -148,8 +151,42 @@ pub fn config_menu(settings: &mut Settings) {
                     println!("{}", lang.get("messages.method_updated"));
                 }
             }
-            4 => show_prayer_times(settings, &lang),
+            4 => {
+                let items: Vec<String> = MADHABS.iter().map(|(n, _)| n.to_string()).collect();
+                let cur = items
+                    .iter()
+                    .position(|m| *m == settings.madhab)
+                    .unwrap_or(0);
+                if let Some(i) = select(&lang.get("menu.madhab"), &items, cur) {
+                    settings.madhab = items[i].clone();
+                    save_settings(settings, None);
+                }
+            }
             5 => {
+                let items = ["24h".to_string(), "12h".to_string()];
+                let cur = items
+                    .iter()
+                    .position(|v| *v == settings.time_format)
+                    .unwrap_or(0);
+                if let Some(i) = select(&lang.get("menu.time_format"), &items, cur) {
+                    settings.time_format = items[i].clone();
+                    save_settings(settings, None);
+                }
+            }
+            6 => {
+                let labels = ["Gregorian".to_string(), "Hijri".to_string()];
+                let values = ["gregorian", "hijri"];
+                let cur = values
+                    .iter()
+                    .position(|v| *v == settings.calendar)
+                    .unwrap_or(0);
+                if let Some(i) = select(&lang.get("menu.calendar"), &labels, cur) {
+                    settings.calendar = values[i].to_string();
+                    save_settings(settings, None);
+                }
+            }
+            7 => show_prayer_times(settings, &lang),
+            8 => {
                 println!("\n{}", lang.get("messages.current_settings"));
                 println!(
                     "{}",
@@ -164,6 +201,9 @@ pub fn config_menu(settings: &mut Settings) {
                 );
                 println!("{}", lang.fmt("messages.language_label", &[&lang.name()]));
                 println!("{}", lang.fmt("messages.method_label", &[&settings.method]));
+                println!("{}: {}", lang.get("menu.madhab"), settings.madhab);
+                println!("{}: {}", lang.get("menu.time_format"), settings.time_format);
+                println!("{}: {}", lang.get("menu.calendar"), settings.calendar);
                 println!(
                     "{}",
                     lang.fmt("messages.timezone_label", &[&settings.region.timezone])
@@ -304,6 +344,31 @@ fn tomorrow_fajr(
     Some(in_tz(day.0[0].1, tz_of(settings)))
 }
 
+/// Clock time per settings: `12h` -> `05:44 PM`, otherwise `17:44`.
+fn fmt_time(settings: &Settings, at: &DateTime<chrono_tz::Tz>) -> String {
+    if settings.time_format == "12h" {
+        at.format("%I:%M %p").to_string()
+    } else {
+        at.format("%H:%M").to_string()
+    }
+}
+
+/// Date per settings: Gregorian `15.12.2026`, or Umm al-Qura Hijri
+/// `27.06.1448 AH` (numeric, locale-neutral).
+fn fmt_date(settings: &Settings, date: chrono::NaiveDate) -> String {
+    if settings.calendar == "hijri" {
+        match hijridate::Gregorian::new(date.year(), date.month() as u8, date.day() as u8) {
+            Ok(g) => {
+                let (y, m, d) = g.to_hijri().datetuple();
+                format!("{d:02}.{m:02}.{y} AH")
+            }
+            Err(_) => date.format("%d.%m.%Y").to_string(),
+        }
+    } else {
+        date.format("%d.%m.%Y").to_string()
+    }
+}
+
 /// Emoji representing each prayer (used in the next-prayer view).
 fn prayer_emoji(prayer: salah::prelude::Prayer) -> &'static str {
     use salah::prelude::Prayer::*;
@@ -372,7 +437,7 @@ pub fn show_next_prayer(settings: &Settings, lang: &LangData) {
         " ".repeat(
             width.saturating_sub(unicode_width::UnicodeWidthStr::width(clock_label.as_str()))
         ),
-        now.format("%H:%M")
+        fmt_time(settings, &now)
     );
     if let Some((cp, name, at)) = &current {
         println!(
@@ -380,7 +445,7 @@ pub fn show_next_prayer(settings: &Settings, lang: &LangData) {
             prayer_emoji(*cp),
             name,
             pad(name),
-            at.format("%H:%M"),
+            fmt_time(settings, at),
             console::Style::new().green().apply_to("◀")
         );
     }
@@ -390,7 +455,7 @@ pub fn show_next_prayer(settings: &Settings, lang: &LangData) {
         prayer_emoji(next_prayer),
         next_name,
         pad(&next_name),
-        next_at.format("%H:%M"),
+        fmt_time(settings, &next_at),
         format_time_delta(d.to_std().unwrap_or_default(), lang)
     );
 }
@@ -439,7 +504,11 @@ pub fn show_prayer_times(settings: &Settings, lang: &LangData) {
         .max()
         .unwrap_or(0);
     println!("📍 {}", settings.region.district);
-    println!("📅 {}", now.format("%d.%m.%Y %H:%M"));
+    println!(
+        "📅 {} {}",
+        fmt_date(settings, now.date_naive()),
+        fmt_time(settings, &now)
+    );
     println!("{header}");
     // Rule spans the longest rendered row: one leading space + widest
     // name + " : " + time + the current-period marker suffix (" ◀").
@@ -459,12 +528,12 @@ pub fn show_prayer_times(settings: &Settings, lang: &LangData) {
             let d = Duration::seconds((*local - now).num_seconds());
             println!(
                 " {name}{pad} : {} ⏰️ {}",
-                local.format("%H:%M"),
+                fmt_time(settings, local),
                 format_time_delta(d.to_std().unwrap_or_default(), lang)
             );
             marked = true;
         } else {
-            println!(" {name}{pad} : {}{marker}", local.format("%H:%M"));
+            println!(" {name}{pad} : {}{marker}", fmt_time(settings, local));
         }
     }
     if !marked {
@@ -474,7 +543,7 @@ pub fn show_prayer_times(settings: &Settings, lang: &LangData) {
             println!(
                 "{} : {} ⏰️ {}",
                 lang.get("prayers.fajr"),
-                fajr.format("%H:%M"),
+                fmt_time(settings, &fajr),
                 format_time_delta(d.to_std().unwrap_or_default(), lang)
             );
         }

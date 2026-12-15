@@ -7,6 +7,9 @@
     "timezone_sync": "🕰️ Tijdzone synchroniseren",
     "language": "🌐 Taal",
     "method": "🕌 Berekeningsmethode",
+    "madhab": "Madhab",
+    "time_format": "Tijdnotatie",
+    "calendar": "Kalender",
     "prayer_times": "🕐 Gebedstijden",
     "show_settings": "📋 Huidige instellingen tonen",
     "exit": "🔙 Afsluiten"

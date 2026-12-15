@@ -7,6 +7,9 @@
     "timezone_sync": "🕰️ 시간대 동기화",
     "language": "🌐 언어",
     "method": "🕌 계산 방법",
+    "madhab": "마드합",
+    "time_format": "시간 형식",
+    "calendar": "달력",
     "prayer_times": "🕐 기도 시간",
     "show_settings": "📋 현재 설정 보기",
     "exit": "🔙 종료"

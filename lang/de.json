@@ -7,6 +7,9 @@
     "timezone_sync": "🕰️ Zeitzone synchronisieren",
     "language": "🌐 Sprache",
     "method": "🕌 Berechnungsmethode",
+    "madhab": "Madhab",
+    "time_format": "Zeitformat",
+    "calendar": "Kalender",
     "prayer_times": "🕐 Gebetszeiten",
     "show_settings": "📋 Aktuelle Einstellungen anzeigen",
     "exit": "🔙 Beenden"

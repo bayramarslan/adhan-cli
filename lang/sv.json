@@ -7,6 +7,9 @@
     "timezone_sync": "🕰️ Synkronisera tidszon",
     "language": "🌐 Språk",
     "method": "🕌 Beräkningsmetod",
+    "madhab": "Madhab",
+    "time_format": "Tidsformat",
+    "calendar": "Kalender",
     "prayer_times": "🕐 Bönetider",
     "show_settings": "📋 Visa aktuella inställningar",
     "exit": "🔙 Avsluta"

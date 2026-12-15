@@ -7,6 +7,9 @@
     "timezone_sync": "🕰️ समय क्षेत्र सिंक",
     "language": "🌐 भाषा",
     "method": "🕌 गणना विधि",
+    "madhab": "मज़हब",
+    "time_format": "समय प्रारूप",
+    "calendar": "कैलेंडर",
     "prayer_times": "🕐 नमाज़ के समय",
     "show_settings": "📋 वर्तमान सेटिंग्स दिखाएँ",
     "exit": "🔙 बाहर निकलें"

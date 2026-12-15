@@ -7,6 +7,9 @@
     "timezone_sync": "🕰️ همگام‌سازی منطقه زمانی",
     "language": "🌐 زبان",
     "method": "🕌 روش محاسبه",
+    "madhab": "مذهب",
+    "time_format": "قالب زمانی",
+    "calendar": "تقویم",
     "prayer_times": "🕐 اوقات نماز",
     "show_settings": "📋 نمایش تنظیمات فعلی",
     "exit": "🔙 خروج"

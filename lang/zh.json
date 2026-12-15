@@ -7,6 +7,9 @@
     "timezone_sync": "🕰️ 时区同步",
     "language": "🌐 语言",
     "method": "🕌 计算方法",
+    "madhab": "教派",
+    "time_format": "时间格式",
+    "calendar": "日历",
     "prayer_times": "🕐 礼拜时间",
     "show_settings": "📋 显示当前设置",
     "exit": "🔙 退出"

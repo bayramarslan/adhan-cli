@@ -7,6 +7,9 @@
     "timezone_sync": "🕰️ Segerakkan zon waktu",
     "language": "🌐 Bahasa",
     "method": "🕌 Kaedah pengiraan",
+    "madhab": "Mazhab",
+    "time_format": "Format masa",
+    "calendar": "Kalendar",
     "prayer_times": "🕐 Waktu solat",
     "show_settings": "📋 Paparkan tetapan semasa",
     "exit": "🔙 Keluar"

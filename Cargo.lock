@@ -11,6 +11,7 @@ dependencies = [
  "clap",
  "console",
  "dialoguer",
+ "hijridate",
  "include_dir",
  "reqwest",
  "salah",
@@ -392,6 +393,12 @@ name = "heck"
 version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
+
+[[package]]
+name = "hijridate"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1a61ac27818fb53e5a4fc0e746696d1ade00b37f0e67eebbedbb7f0f434942d3"
 
 [[package]]
 name = "http"
