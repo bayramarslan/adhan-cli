@@ -77,7 +77,7 @@ Options:
   manual selection from the built-in IANA list), calculation
   method, madhab (Shafi/Hanafi), 12h/24h time format,
   Gregorian/Hijri (Umm al-Qura) calendar with short/long/iso date
-  formats, and the active-row color. Changing the region does not
+  formats. Changing the region does not
   change the timezone — run **Timezone → Auto Sync** (or Manual
   Select) afterwards to resolve it from the new coordinates.
 - `--lat/--lon/--method/--timezone/--madhab/--lang` — one-off
