@@ -13,10 +13,9 @@
     "time_format": "⏱️ Tijdnotatie",
     "calendar": "🗓️ Kalender",
     "date_format": "📅 Datumformaat",
-    "active_color": "🎨 Actieve kleur",
-    "prayer_times": "🕐 Gebedstijden",
-    "show_settings": "📋 Huidige instellingen tonen",
-    "exit": "🔙 Afsluiten (Q)"
+    "date_calendar": "📅 Kalender/Datum",
+    "exit": "🔙 Afsluiten (Q)",
+    "back": "🔙 Terug"
   },
   "prayers": {
     "fajr": "Fajr",
@@ -30,11 +29,6 @@
     "location_updated": "✓ Locatie bijgewerkt: {}, {}, {}",
     "language_updated": "✓ Taal bijgewerkt.",
     "method_updated": "✓ Berekeningsmethode bijgewerkt.",
-    "current_settings": "📋 Huidige instellingen:",
-    "location_label": "🌍 Locatie: {}, {}, {}",
-    "language_label": "🌐 Taal: {}",
-    "method_label": "🕌 Berekeningsmethode: {}",
-    "timezone_label": "🕐 Tijdzone: {}",
     "loading_countries": "Landen worden geladen...",
     "loading_cities": "Steden worden geladen...",
     "loading_districts": "Districten worden geladen...",
@@ -49,7 +43,8 @@
     "prayer_times_header": "🕌 Gebedstijden",
     "time_label": "Tijd",
     "date_label": "Datum",
-    "select_timezone": "Selecteer tijdzone:"
+    "select_timezone": "Selecteer tijdzone:",
+    "timezone_maybe_changed": "De tijdzone is mogelijk gewijzigd voor de nieuwe locatie; voer Tijdzone > Automatisch synchroniseren of Handmatig selecteren uit om bij te werken."
   },
   "time": {
     "seconds_left": "over {} sec",

@@ -13,10 +13,9 @@
     "time_format": "⏱️ সময়ের ফরম্যাট",
     "calendar": "🗓️ ক্যালেন্ডার",
     "date_format": "📅 তারিখের ফরম্যাট",
-    "active_color": "🎨 সক্রিয় রঙ",
-    "prayer_times": "🕐 নামাজের সময়",
-    "show_settings": "📋 বর্তমান সেটিংস দেখুন",
-    "exit": "🔙 প্রস্থান (Q)"
+    "date_calendar": "📅 ক্যালেন্ডার/তারিখ",
+    "exit": "🔙 প্রস্থান (Q)",
+    "back": "🔙 ফিরে যান"
   },
   "prayers": {
     "fajr": "ফজর",
@@ -30,11 +29,6 @@
     "location_updated": "✓ অবস্থান আপডেট হয়েছে: {}, {}, {}",
     "language_updated": "✓ ভাষা আপডেট হয়েছে।",
     "method_updated": "✓ গণনা পদ্ধতি আপডেট হয়েছে।",
-    "current_settings": "📋 বর্তমান সেটিংস:",
-    "location_label": "🌍 অবস্থান: {}, {}, {}",
-    "language_label": "🌐 ভাষা: {}",
-    "method_label": "🕌 গণনা পদ্ধতি: {}",
-    "timezone_label": "🕐 সময় অঞ্চল: {}",
     "loading_countries": "দেশ লোড হচ্ছে...",
     "loading_cities": "শহর লোড হচ্ছে...",
     "loading_districts": "জেলা লোড হচ্ছে...",
@@ -49,7 +43,8 @@
     "prayer_times_header": "🕌 নামাজের সময়",
     "time_label": "সময়",
     "date_label": "তারিখ",
-    "select_timezone": "টাইমজোন নির্বাচন করুন:"
+    "select_timezone": "টাইমজোন নির্বাচন করুন:",
+    "timezone_maybe_changed": "নতুন অবস্থানের জন্য টাইমজোন পরিবর্তিত হতে পারে; আপডেট করতে টাইমজোন > অটো সিঙ্ক বা ম্যানুয়াল নির্বাচন চালান।"
   },
   "time": {
     "seconds_left": "{} সে. পরে",

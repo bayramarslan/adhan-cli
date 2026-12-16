@@ -13,10 +13,9 @@
     "time_format": "⏱️ Saat Biçimi",
     "calendar": "🗓️ Takvim",
     "date_format": "📅 Tarih Biçimi",
-    "active_color": "🎨 Aktif Renk",
-    "prayer_times": "🕐 Namaz Vakitleri",
-    "show_settings": "📋 Mevcut Ayarları Göster",
-    "exit": "🔙 Çıkış (Q)"
+    "date_calendar": "📅 Takvim/Tarih",
+    "exit": "🔙 Çıkış (Q)",
+    "back": "🔙 Geri"
   },
   "prayers": {
     "fajr": "İmsak",
@@ -30,11 +29,6 @@
     "location_updated": "✓ Konum güncellendi: {}, {}, {}",
     "language_updated": "✓ Dil ayarı güncellendi.",
     "method_updated": "✓ Hesaplama yöntemi güncellendi.",
-    "current_settings": "📋 Mevcut Ayarlar:",
-    "location_label": "🌍 Konum: {}, {}, {}",
-    "language_label": "🌐 Dil: {}",
-    "method_label": "🕌 Hesaplama Yöntemi: {}",
-    "timezone_label": "🕐 Zaman Dilimi: {}",
     "loading_countries": "Ülkeler yükleniyor...",
     "loading_cities": "Şehirler yükleniyor...",
     "loading_districts": "İlçeler yükleniyor...",
@@ -49,7 +43,8 @@
     "prayer_times_header": "🕌 Namaz Vakitleri",
     "time_label": "Saat",
     "date_label": "Tarih",
-    "select_timezone": "Zaman dilimi seçin:"
+    "select_timezone": "Zaman dilimi seçin:",
+    "timezone_maybe_changed": "Yeni konum için saat dilimi değişmiş olabilir; güncellemek için Zaman Dilimi > Otomatik Eşitle veya Manuel Seç'i çalıştırın."
   },
   "time": {
     "seconds_left": "{} sn sonra",

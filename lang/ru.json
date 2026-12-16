@@ -13,10 +13,9 @@
     "time_format": "⏱️ Формат времени",
     "calendar": "🗓️ Календарь",
     "date_format": "📅 Формат даты",
-    "active_color": "🎨 Активный цвет",
-    "prayer_times": "🕐 Время намаза",
-    "show_settings": "📋 Показать текущие настройки",
-    "exit": "🔙 Выход (Q)"
+    "date_calendar": "📅 Календарь/Дата",
+    "exit": "🔙 Выход (Q)",
+    "back": "🔙 Назад"
   },
   "prayers": {
     "fajr": "Фаджр",
@@ -30,11 +29,6 @@
     "location_updated": "✓ Местоположение обновлено: {}, {}, {}",
     "language_updated": "✓ Язык успешно изменён.",
     "method_updated": "✓ Метод расчёта успешно изменён.",
-    "current_settings": "📋 Текущие настройки:",
-    "location_label": "🌍 Местоположение: {}, {}, {}",
-    "language_label": "🌐 Язык: {}",
-    "method_label": "🕌 Метод расчёта: {}",
-    "timezone_label": "🕐 Часовой пояс: {}",
     "loading_countries": "Загрузка стран...",
     "loading_cities": "Загрузка городов...",
     "loading_districts": "Загрузка районов...",
@@ -49,7 +43,8 @@
     "prayer_times_header": "🕌 Время намаза",
     "time_label": "Время",
     "date_label": "Дата",
-    "select_timezone": "Выберите часовой пояс:"
+    "select_timezone": "Выберите часовой пояс:",
+    "timezone_maybe_changed": "Часовой пояс для нового места мог измениться; выполните Часовой пояс > Авто-синхронизация или Ручной выбор, чтобы обновить его."
   },
   "time": {
     "seconds_left": "через {} с",

@@ -13,10 +13,9 @@
     "time_format": "⏱️ Format de l'heure",
     "calendar": "🗓️ Calendrier",
     "date_format": "📅 Format de date",
-    "active_color": "🎨 Couleur actuelle",
-    "prayer_times": "🕐 Horaires des prières",
-    "show_settings": "📋 Afficher les paramètres actuels",
-    "exit": "🔙 Quitter (Q)"
+    "date_calendar": "📅 Calendrier/Date",
+    "exit": "🔙 Quitter (Q)",
+    "back": "🔙 Retour"
   },
   "prayers": {
     "fajr": "Fajr",
@@ -30,11 +29,6 @@
     "location_updated": "✓ Localisation mise à jour : {}, {}, {}",
     "language_updated": "✓ Langue mise à jour.",
     "method_updated": "✓ Méthode de calcul mise à jour.",
-    "current_settings": "📋 Paramètres actuels :",
-    "location_label": "🌍 Localisation : {}, {}, {}",
-    "language_label": "🌐 Langue : {}",
-    "method_label": "🕌 Méthode de calcul : {}",
-    "timezone_label": "🕐 Fuseau horaire : {}",
     "loading_countries": "Chargement des pays...",
     "loading_cities": "Chargement des villes...",
     "loading_districts": "Chargement des districts...",
@@ -49,7 +43,8 @@
     "prayer_times_header": "🕌 Horaires des prières",
     "time_label": "Heure",
     "date_label": "Date",
-    "select_timezone": "Sélectionner le fuseau horaire :"
+    "select_timezone": "Sélectionner le fuseau horaire :",
+    "timezone_maybe_changed": "Le fuseau horaire a peut-être changé pour le nouvel emplacement ; lancez Fuseau horaire > Synchro auto ou Sélection manuelle pour le mettre à jour."
   },
   "time": {
     "seconds_left": "dans {} s",

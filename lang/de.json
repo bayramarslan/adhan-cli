@@ -13,10 +13,9 @@
     "time_format": "⏱️ Zeitformat",
     "calendar": "🗓️ Kalender",
     "date_format": "📅 Datumsformat",
-    "active_color": "🎨 Aktive Farbe",
-    "prayer_times": "🕐 Gebetszeiten",
-    "show_settings": "📋 Aktuelle Einstellungen anzeigen",
-    "exit": "🔙 Beenden (Q)"
+    "date_calendar": "📅 Kalender/Datum",
+    "exit": "🔙 Beenden (Q)",
+    "back": "🔙 Zurück"
   },
   "prayers": {
     "fajr": "Fadschr",
@@ -30,11 +29,6 @@
     "location_updated": "✓ Standort aktualisiert: {}, {}, {}",
     "language_updated": "✓ Sprache wurde aktualisiert.",
     "method_updated": "✓ Berechnungsmethode wurde aktualisiert.",
-    "current_settings": "📋 Aktuelle Einstellungen:",
-    "location_label": "🌍 Standort: {}, {}, {}",
-    "language_label": "🌐 Sprache: {}",
-    "method_label": "🕌 Berechnungsmethode: {}",
-    "timezone_label": "🕐 Zeitzone: {}",
     "loading_countries": "Länder werden geladen...",
     "loading_cities": "Städte werden geladen...",
     "loading_districts": "Bezirke werden geladen...",
@@ -49,7 +43,8 @@
     "prayer_times_header": "🕌 Gebetszeiten",
     "time_label": "Zeit",
     "date_label": "Datum",
-    "select_timezone": "Zeitzone auswählen:"
+    "select_timezone": "Zeitzone auswählen:",
+    "timezone_maybe_changed": "Die Zeitzone hat sich für den neuen Ort möglicherweise geändert; führen Sie Zeitzone > Automatisch synchronisieren oder Manuell auswählen aus, um sie zu aktualisieren."
   },
   "time": {
     "seconds_left": "in {} Sek.",

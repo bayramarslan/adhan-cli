@@ -13,10 +13,9 @@
     "time_format": "⏱️ समय प्रारूप",
     "calendar": "🗓️ कैलेंडर",
     "date_format": "📅 तिथि प्रारूप",
-    "active_color": "🎨 सक्रिय रंग",
-    "prayer_times": "🕐 नमाज़ के समय",
-    "show_settings": "📋 वर्तमान सेटिंग्स दिखाएँ",
-    "exit": "🔙 बाहर निकलें (Q)"
+    "date_calendar": "📅 कैलेंडर/तिथि",
+    "exit": "🔙 बाहर निकलें (Q)",
+    "back": "🔙 पीछे"
   },
   "prayers": {
     "fajr": "फ़ज्र",
@@ -30,11 +29,6 @@
     "location_updated": "✓ स्थान अपडेट किया गया: {}, {}, {}",
     "language_updated": "✓ भाषा अपडेट की गई।",
     "method_updated": "✓ गणना विधि अपडेट की गई।",
-    "current_settings": "📋 वर्तमान सेटिंग्स:",
-    "location_label": "🌍 स्थान: {}, {}, {}",
-    "language_label": "🌐 भाषा: {}",
-    "method_label": "🕌 गणना विधि: {}",
-    "timezone_label": "🕐 समय क्षेत्र: {}",
     "loading_countries": "देश लोड हो रहे हैं...",
     "loading_cities": "शहर लोड हो रहे हैं...",
     "loading_districts": "ज़िले लोड हो रहे हैं...",
@@ -49,7 +43,8 @@
     "prayer_times_header": "🕌 नमाज़ के समय",
     "time_label": "समय",
     "date_label": "तिथि",
-    "select_timezone": "समय क्षेत्र चुनें:"
+    "select_timezone": "समय क्षेत्र चुनें:",
+    "timezone_maybe_changed": "नए स्थान के लिए समय क्षेत्र बदल गया हो सकता है; अपडेट करने के लिए समय क्षेत्र > ऑटो सिंक या मैन्युअल चुनें चलाएँ।"
   },
   "time": {
     "seconds_left": "{} से. में",

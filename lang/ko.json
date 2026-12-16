@@ -13,10 +13,9 @@
     "time_format": "⏱️ 시간 형식",
     "calendar": "🗓️ 달력",
     "date_format": "📅 날짜 형식",
-    "active_color": "🎨 활성 색상",
-    "prayer_times": "🕐 기도 시간",
-    "show_settings": "📋 현재 설정 보기",
-    "exit": "🔙 종료 (Q)"
+    "date_calendar": "📅 달력/날짜",
+    "exit": "🔙 종료 (Q)",
+    "back": "🔙 뒤로"
   },
   "prayers": {
     "fajr": "파즈르",
@@ -30,11 +29,6 @@
     "location_updated": "✓ 위치가 업데이트되었습니다: {}, {}, {}",
     "language_updated": "✓ 언어 설정이 업데이트되었습니다.",
     "method_updated": "✓ 계산 방법이 업데이트되었습니다.",
-    "current_settings": "📋 현재 설정:",
-    "location_label": "🌍 위치: {}, {}, {}",
-    "language_label": "🌐 언어: {}",
-    "method_label": "🕌 계산 방법: {}",
-    "timezone_label": "🕐 시간대: {}",
     "loading_countries": "국가를 불러오는 중...",
     "loading_cities": "도시를 불러오는 중...",
     "loading_districts": "지역을 불러오는 중...",
@@ -49,7 +43,8 @@
     "prayer_times_header": "🕌 기도 시간",
     "time_label": "시간",
     "date_label": "날짜",
-    "select_timezone": "시간대 선택:"
+    "select_timezone": "시간대 선택:",
+    "timezone_maybe_changed": "새 위치에서는 시간대가 변경되었을 수 있습니다. 업데이트하려면 시간대 > 자동 동기화 또는 수동 선택을 실행하세요."
   },
   "time": {
     "seconds_left": "{}초 후",

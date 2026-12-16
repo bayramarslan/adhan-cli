@@ -13,10 +13,9 @@
     "time_format": "⏱️ Format waktu",
     "calendar": "🗓️ Kalender",
     "date_format": "📅 Format tanggal",
-    "active_color": "🎨 Warna aktif",
-    "prayer_times": "🕐 Waktu salat",
-    "show_settings": "📋 Tampilkan pengaturan saat ini",
-    "exit": "🔙 Keluar (Q)"
+    "date_calendar": "📅 Kalender/Tanggal",
+    "exit": "🔙 Keluar (Q)",
+    "back": "🔙 Kembali"
   },
   "prayers": {
     "fajr": "Subuh",
@@ -30,11 +29,6 @@
     "location_updated": "✓ Lokasi diperbarui: {}, {}, {}",
     "language_updated": "✓ Bahasa diperbarui.",
     "method_updated": "✓ Metode perhitungan diperbarui.",
-    "current_settings": "📋 Pengaturan saat ini:",
-    "location_label": "🌍 Lokasi: {}, {}, {}",
-    "language_label": "🌐 Bahasa: {}",
-    "method_label": "🕌 Metode perhitungan: {}",
-    "timezone_label": "🕐 Zona waktu: {}",
     "loading_countries": "Memuat negara...",
     "loading_cities": "Memuat kota...",
     "loading_districts": "Memuat distrik...",
@@ -49,7 +43,8 @@
     "prayer_times_header": "🕌 Waktu salat",
     "time_label": "Waktu",
     "date_label": "Tanggal",
-    "select_timezone": "Pilih zona waktu:"
+    "select_timezone": "Pilih zona waktu:",
+    "timezone_maybe_changed": "Zona waktu mungkin berubah untuk lokasi baru; jalankan Zona Waktu > Sinkron otomatis atau Pilih manual untuk memperbaruinya."
   },
   "time": {
     "seconds_left": "dalam {} dtk",

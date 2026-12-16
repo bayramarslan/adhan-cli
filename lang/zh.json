@@ -13,10 +13,9 @@
     "time_format": "⏱️ 时间格式",
     "calendar": "🗓️ 日历",
     "date_format": "📅 日期格式",
-    "active_color": "🎨 当前颜色",
-    "prayer_times": "🕐 礼拜时间",
-    "show_settings": "📋 显示当前设置",
-    "exit": "🔙 退出 (Q)"
+    "date_calendar": "📅 日历/日期",
+    "exit": "🔙 退出 (Q)",
+    "back": "🔙 返回"
   },
   "prayers": {
     "fajr": "晨礼",
@@ -30,11 +29,6 @@
     "location_updated": "✓ 位置已更新：{}, {}, {}",
     "language_updated": "✓ 语言设置已更新。",
     "method_updated": "✓ 计算方法已更新。",
-    "current_settings": "📋 当前设置：",
-    "location_label": "🌍 位置：{}, {}, {}",
-    "language_label": "🌐 语言：{}",
-    "method_label": "🕌 计算方法：{}",
-    "timezone_label": "🕐 时区：{}",
     "loading_countries": "正在加载国家...",
     "loading_cities": "正在加载城市...",
     "loading_districts": "正在加载地区...",
@@ -49,7 +43,8 @@
     "prayer_times_header": "🕌 礼拜时间",
     "time_label": "时间",
     "date_label": "日期",
-    "select_timezone": "选择时区:"
+    "select_timezone": "选择时区:",
+    "timezone_maybe_changed": "新位置的时区可能已更改；请运行“时区 > 自动同步”或“手动选择”进行更新。"
   },
   "time": {
     "seconds_left": "{}秒后",

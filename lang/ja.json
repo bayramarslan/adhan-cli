@@ -13,10 +13,9 @@
     "time_format": "⏱️ 時刻形式",
     "calendar": "🗓️ 暦",
     "date_format": "📅 日付形式",
-    "active_color": "🎨 アクティブな色",
-    "prayer_times": "🕐 礼拝時間",
-    "show_settings": "📋 現在の設定を表示",
-    "exit": "🔙 終了 (Q)"
+    "date_calendar": "📅 暦/日付",
+    "exit": "🔙 終了 (Q)",
+    "back": "🔙 戻る"
   },
   "prayers": {
     "fajr": "ファジュル",
@@ -30,11 +29,6 @@
     "location_updated": "✓ 場所を更新しました: {}, {}, {}",
     "language_updated": "✓ 言語を更新しました。",
     "method_updated": "✓ 計算方法を更新しました。",
-    "current_settings": "📋 現在の設定:",
-    "location_label": "🌍 場所: {}, {}, {}",
-    "language_label": "🌐 言語: {}",
-    "method_label": "🕌 計算方法: {}",
-    "timezone_label": "🕐 タイムゾーン: {}",
     "loading_countries": "国を読み込んでいます...",
     "loading_cities": "都市を読み込んでいます...",
     "loading_districts": "地区を読み込んでいます...",
@@ -49,7 +43,8 @@
     "prayer_times_header": "🕌 礼拝時間",
     "time_label": "時刻",
     "date_label": "日付",
-    "select_timezone": "タイムゾーンを選択:"
+    "select_timezone": "タイムゾーンを選択:",
+    "timezone_maybe_changed": "新しい場所ではタイムゾーンが変わっている可能性があります。更新するにはタイムゾーン > 自動同期または手動選択を実行してください。"
   },
   "time": {
     "seconds_left": "あと{}秒",

@@ -13,10 +13,9 @@
     "time_format": "⏱️ قالب زمانی",
     "calendar": "🗓️ تقویم",
     "date_format": "📅 قالب تاریخ",
-    "active_color": "🎨 رنگ فعال",
-    "prayer_times": "🕐 اوقات نماز",
-    "show_settings": "📋 نمایش تنظیمات فعلی",
-    "exit": "🔙 خروج (Q)"
+    "date_calendar": "📅 تقویم/تاریخ",
+    "exit": "🔙 خروج (Q)",
+    "back": "🔙 بازگشت"
   },
   "prayers": {
     "fajr": "فجر",
@@ -30,11 +29,6 @@
     "location_updated": "✓ موقعیت مکانی به‌روزرسانی شد: {}, {}, {}",
     "language_updated": "✓ زبان با موفقیت به‌روزرسانی شد.",
     "method_updated": "✓ روش محاسبه با موفقیت به‌روزرسانی شد.",
-    "current_settings": "📋 تنظیمات فعلی:",
-    "location_label": "🌍 موقعیت مکانی: {}, {}, {}",
-    "language_label": "🌐 زبان: {}",
-    "method_label": "🕌 روش محاسبه: {}",
-    "timezone_label": "🕐 منطقه زمانی: {}",
     "loading_countries": "در حال بارگذاری کشورها...",
     "loading_cities": "در حال بارگذاری شهرها...",
     "loading_districts": "در حال بارگذاری مناطق...",
@@ -49,7 +43,8 @@
     "prayer_times_header": "🕌 اوقات نماز",
     "time_label": "زمان",
     "date_label": "تاریخ",
-    "select_timezone": "منطقه زمانی را انتخاب کنید:"
+    "select_timezone": "منطقه زمانی را انتخاب کنید:",
+    "timezone_maybe_changed": "منطقه زمانی برای مکان جدید ممکن است تغییر کرده باشد؛ برای به‌روزرسانی، منطقه زمانی > همگام‌سازی خودکار یا انتخاب دستی را اجرا کنید."
   },
   "time": {
     "seconds_left": "{} ث دیگر",

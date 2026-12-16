@@ -13,10 +13,9 @@
     "time_format": "⏱️ Formata demê",
     "calendar": "🗓️ Salname",
     "date_format": "📅 Formata dîrokê",
-    "active_color": "🎨 Rengê çalak",
-    "prayer_times": "🕐 Demên nimêjê",
-    "show_settings": "📋 Mîhengên heyî nîşan bide",
-    "exit": "🔙 Derkeve (Q)"
+    "date_calendar": "📅 Salname/Dîrok",
+    "exit": "🔙 Derkeve (Q)",
+    "back": "🔙 Paşve"
   },
   "prayers": {
     "fajr": "Fecir",
@@ -30,11 +29,6 @@
     "location_updated": "✓ Cih hat nûkirin: {}, {}, {}",
     "language_updated": "✓ Ziman hat nûkirin.",
     "method_updated": "✓ Rêbaza hesabkirinê hat nûkirin.",
-    "current_settings": "📋 Mîhengên heyî:",
-    "location_label": "🌍 Cih: {}, {}, {}",
-    "language_label": "🌐 Ziman: {}",
-    "method_label": "🕌 Rêbaza hesabkirinê: {}",
-    "timezone_label": "🕐 Herêma demê: {}",
     "loading_countries": "Welat tên barkirin...",
     "loading_cities": "Bajar tên barkirin...",
     "loading_districts": "Navçeyên tên barkirin...",
@@ -49,7 +43,8 @@
     "prayer_times_header": "🕌 Demên nimêjê",
     "time_label": "Dem",
     "date_label": "Dîrok",
-    "select_timezone": "Demjimêrê hilbijêre:"
+    "select_timezone": "Demjimêrê hilbijêre:",
+    "timezone_maybe_changed": "Dibe ku herêma demê ji bo cihê nû guherîbe; ji bo nûkirinê Demjimêr > Hevdemkirina otomatîk an Hilbijartina destî bixebitîne."
   },
   "time": {
     "seconds_left": "{} sn sonra",

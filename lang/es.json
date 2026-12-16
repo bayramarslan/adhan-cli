@@ -13,10 +13,9 @@
     "time_format": "⏱️ Formato de hora",
     "calendar": "🗓️ Calendario",
     "date_format": "📅 Formato de fecha",
-    "active_color": "🎨 Color activo",
-    "prayer_times": "🕐 Horarios de oración",
-    "show_settings": "📋 Mostrar configuración actual",
-    "exit": "🔙 Salir (Q)"
+    "date_calendar": "📅 Calendario/Fecha",
+    "exit": "🔙 Salir (Q)",
+    "back": "🔙 Atrás"
   },
   "prayers": {
     "fajr": "Fajr",
@@ -30,11 +29,6 @@
     "location_updated": "✓ Ubicación actualizada: {}, {}, {}",
     "language_updated": "✓ Idioma actualizado.",
     "method_updated": "✓ Método de cálculo actualizado.",
-    "current_settings": "📋 Configuración actual:",
-    "location_label": "🌍 Ubicación: {}, {}, {}",
-    "language_label": "🌐 Idioma: {}",
-    "method_label": "🕌 Método de cálculo: {}",
-    "timezone_label": "🕐 Zona horaria: {}",
     "loading_countries": "Cargando países...",
     "loading_cities": "Cargando ciudades...",
     "loading_districts": "Cargando distritos...",
@@ -49,7 +43,8 @@
     "prayer_times_header": "🕌 Horarios de oración",
     "time_label": "Hora",
     "date_label": "Fecha",
-    "select_timezone": "Seleccionar zona horaria:"
+    "select_timezone": "Seleccionar zona horaria:",
+    "timezone_maybe_changed": "La zona horaria puede haber cambiado para la nueva ubicación; ejecute Zona horaria > Sincronización automática o Selección manual para actualizarla."
   },
   "time": {
     "seconds_left": "en {} s",
