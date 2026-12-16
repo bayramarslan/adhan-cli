@@ -58,10 +58,10 @@ pub struct Settings {
     pub time_format: String,
     #[serde(default = "default_calendar")]
     pub calendar: String,
-    #[serde(default = "default_active_color")]
-    pub active_color: String,
     #[serde(default = "default_date_format")]
     pub date_format: String,
+    #[serde(default = "default_active_color")]
+    pub active_color: String,
 }
 
 /// Language from the environment locale (`LC_ALL`, `LC_MESSAGES`, `LANG`,
@@ -114,8 +114,8 @@ impl Default for Settings {
             madhab: default_madhab(),
             time_format: default_time_format(),
             calendar: default_calendar(),
-            active_color: default_active_color(),
             date_format: default_date_format(),
+            active_color: default_active_color(),
         }
     }
 }
@@ -210,8 +210,11 @@ pub fn validate(s: &Settings) -> Result<(), String> {
     if !["24h", "12h"].contains(&s.time_format.as_str()) {
         return Err("Invalid time format".into());
     }
-    if !["gregorian", "hijri"].contains(&s.calendar.as_str()) {
+    if !["gregorian", "hijri", "hijri_tabular"].contains(&s.calendar.as_str()) {
         return Err("Invalid calendar".into());
+    }
+    if !["short", "long", "unpadded", "long_abbrev", "iso"].contains(&s.date_format.as_str()) {
+        return Err("Invalid date format".into());
     }
     if ![
         "green", "yellow", "cyan", "magenta", "red", "blue", "white", "none",
@@ -219,9 +222,6 @@ pub fn validate(s: &Settings) -> Result<(), String> {
     .contains(&s.active_color.as_str())
     {
         return Err("Invalid active color".into());
-    }
-    if !["short", "long", "iso"].contains(&s.date_format.as_str()) {
-        return Err("Invalid date format".into());
     }
     if s.region.timezone.parse::<chrono_tz::Tz>().is_err() {
         return Err("Invalid timezone".into());
