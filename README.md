@@ -1,7 +1,8 @@
 # Adhan CLI
 
 🕌 Prayer times in your terminal, written in Rust.
-Calculations use the [salah](https://github.com/insha/salah) crate.
+Calculations use the [salah](https://github.com/insha/salah) crate,
+a Rust port of [Adhan](https://github.com/batoulapps/Adhan) by Batoul Apps.
 
 [![CI](https://github.com/bayramarslan/adhan-cli/actions/workflows/ci.yml/badge.svg)](https://github.com/bayramarslan/adhan-cli/actions/workflows/ci.yml)
 [![Latest release](https://img.shields.io/github/v/release/bayramarslan/adhan-cli)](https://github.com/bayramarslan/adhan-cli/releases)
