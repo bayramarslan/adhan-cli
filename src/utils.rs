@@ -124,6 +124,19 @@ mod tests {
         // exact minutes stay exact
         assert_eq!(format_time_delta(at(120, 0), &en), "in 2 min");
     }
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[test]
+    fn nearest_zone_from_system_db() {
+        let istanbul = nearest_timezone(41.0053702, 28.6825162).unwrap();
+        assert_eq!(istanbul.name, "Europe/Istanbul");
+        assert!(istanbul.is_confident());
+        let phoenix = nearest_timezone(33.4484, -112.074).unwrap();
+        assert_eq!(phoenix.name, "America/Phoenix");
+        assert!(phoenix.is_confident());
+        // Borderline: Denver vs Phoenix nearly tied -> not confident.
+        let kayenta = nearest_timezone(36.9981, -109.0452).unwrap();
+        assert!(!kayenta.is_confident());
+    }
     #[test]
     fn turkish_fold() {
         assert_eq!(fold_tr("\u{130}stanbul"), "istanbul");
@@ -147,4 +160,99 @@ mod tests {
         let b = fuzzy_score_tr("i...s...t", "ist").unwrap();
         assert!(a > b);
     }
+}
+
+/// Nearest IANA zone from the system tz database (`zone.tab` /
+/// `zone1979.tab`: principal-city coordinates per zone), with the
+/// distance to the runner-up zone for confidence checks.
+#[derive(Debug, Clone, PartialEq)]
+pub struct NearestZone {
+    pub name: String,
+    pub distance: f64,
+    pub second_distance: f64,
+}
+
+impl NearestZone {
+    /// Confident when the nearest zone is close and clearly closer
+    /// than the runner-up (e.g. not a borderline case like Kayenta,
+    /// where Phoenix is only ~0.05 degrees farther than Denver).
+    pub fn is_confident(&self) -> bool {
+        self.distance <= 5.0 && self.second_distance - self.distance >= 1.0
+    }
+}
+
+fn parse_zone_coord(token: &str, is_lon: bool) -> Option<f64> {
+    let (sign, rest) = if let Some(r) = token.strip_prefix('-') {
+        (-1.0, r)
+    } else {
+        (1.0, token.strip_prefix('+')?)
+    };
+    if !rest.chars().all(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    // Latitude: HHMM[SS]; longitude: HHHMM[SS] (deg digits by total length).
+    let deg_digits = match (is_lon, rest.len()) {
+        (_, 4) => 2,
+        (false, 6) => 2,
+        (true, 5) => 3,
+        (true, 7) => 3,
+        (true, 6) => 2,
+        _ => return None,
+    };
+    let deg: f64 = rest[..deg_digits].parse().ok()?;
+    let min: f64 = rest[deg_digits..deg_digits + 2].parse().ok()?;
+    let sec: f64 = if rest.len() >= deg_digits + 4 {
+        rest[deg_digits + 2..deg_digits + 4].parse().ok()?
+    } else {
+        0.0
+    };
+    Some(sign * (deg + min / 60.0 + sec / 3600.0))
+}
+
+/// Nearest zone by principal-city coordinates from the system tz
+/// database. Returns `None` when no readable `zone.tab` exists
+/// (e.g. native Windows).
+pub fn nearest_timezone(lat: f64, lon: f64) -> Option<NearestZone> {
+    let mut text = None;
+    for path in [
+        "/usr/share/zoneinfo/zone.tab",
+        "/usr/share/zoneinfo/zone1979.tab",
+    ] {
+        if let Ok(t) = std::fs::read_to_string(path) {
+            text = Some(t);
+            break;
+        }
+    }
+    let text = text?;
+    let scaled_lon = |zone_lon: f64| (zone_lon - lon) * lat.to_radians().cos();
+    let mut candidates: Vec<(f64, String)> = Vec::new();
+    for line in text.lines() {
+        if line.starts_with('#') || line.trim().is_empty() {
+            continue;
+        }
+        let fields: Vec<&str> = line.split('\t').collect();
+        if fields.len() < 3 {
+            continue;
+        }
+        let coords = fields[1];
+        let Some(second_sign) = coords[1..].find(['+', '-']).map(|i| i + 1) else {
+            continue;
+        };
+        let (Some(zlat), Some(zlon)) = (
+            parse_zone_coord(&coords[..second_sign], false),
+            parse_zone_coord(&coords[second_sign..], true),
+        ) else {
+            continue;
+        };
+        let dist = ((zlat - lat).powi(2) + scaled_lon(zlon).powi(2)).sqrt();
+        candidates.push((dist, fields[2].to_string()));
+    }
+    candidates.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
+    let (distance, name) = candidates.first()?.clone();
+    let second_distance = candidates.get(1).map(|c| c.0).unwrap_or(f64::INFINITY);
+    Some(NearestZone {
+        name,
+        distance,
+        second_distance,
+    })
 }

@@ -40,9 +40,6 @@ fn default_time_format() -> String {
 fn default_calendar() -> String {
     "gregorian".into()
 }
-fn default_active_color() -> String {
-    "green".into()
-}
 fn default_date_format() -> String {
     "short".into()
 }
@@ -60,8 +57,6 @@ pub struct Settings {
     pub calendar: String,
     #[serde(default = "default_date_format")]
     pub date_format: String,
-    #[serde(default = "default_active_color")]
-    pub active_color: String,
 }
 
 /// Language from the environment locale (`LC_ALL`, `LC_MESSAGES`, `LANG`,
@@ -115,7 +110,6 @@ impl Default for Settings {
             time_format: default_time_format(),
             calendar: default_calendar(),
             date_format: default_date_format(),
-            active_color: default_active_color(),
         }
     }
 }
@@ -215,13 +209,6 @@ pub fn validate(s: &Settings) -> Result<(), String> {
     }
     if !["short", "long", "unpadded", "long_abbrev", "iso"].contains(&s.date_format.as_str()) {
         return Err("Invalid date format".into());
-    }
-    if ![
-        "green", "yellow", "cyan", "magenta", "red", "blue", "white", "none",
-    ]
-    .contains(&s.active_color.as_str())
-    {
-        return Err("Invalid active color".into());
     }
     if s.region.timezone.parse::<chrono_tz::Tz>().is_err() {
         return Err("Invalid timezone".into());
