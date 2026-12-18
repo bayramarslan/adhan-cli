@@ -1,0 +1,76 @@
+{
+  "weekdays": [
+    "Isnin",
+    "Selasa",
+    "Rabu",
+    "Khamis",
+    "Jumaat",
+    "Sabtu",
+    "Ahad"
+  ],
+  "weekdays_abbr": [
+    "Isn",
+    "Sel",
+    "Rab",
+    "Kha",
+    "Jum",
+    "Sab",
+    "Ahd"
+  ],
+  "gregorian_months": [
+    "Januari",
+    "Februari",
+    "Mac",
+    "April",
+    "Mei",
+    "Jun",
+    "Julai",
+    "Ogos",
+    "September",
+    "Oktober",
+    "November",
+    "Disember"
+  ],
+  "gregorian_months_abbr": [
+    "Jan",
+    "Feb",
+    "Mac",
+    "Apr",
+    "Mei",
+    "Jun",
+    "Jul",
+    "Ogo",
+    "Sep",
+    "Okt",
+    "Nov",
+    "Dis"
+  ],
+  "hijri_months": [
+    "Muharam",
+    "Safar",
+    "Rabiulawal",
+    "Rabiulakhir",
+    "Jamadilawal",
+    "Jamadilakhir",
+    "Rejab",
+    "Syaaban",
+    "Ramadan",
+    "Syawal",
+    "Zulkaedah",
+    "Zulhijah"
+  ],
+  "hijri_months_abbr": [
+    "Muh.",
+    "Saf.",
+    "Rab. I",
+    "Rab. II",
+    "Jam. I",
+    "Jam. II",
+    "Rej.",
+    "Syaa.",
+    "Ram.",
+    "Syaw.",
+    "Zulk.",
+    "Zulh."
+  ]
+}

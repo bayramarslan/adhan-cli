@@ -1,0 +1,76 @@
+{
+  "weekdays": [
+    "Pazartesi",
+    "Salı",
+    "Çarşamba",
+    "Perşembe",
+    "Cuma",
+    "Cumartesi",
+    "Pazar"
+  ],
+  "weekdays_abbr": [
+    "Pzt",
+    "Sal",
+    "Çar",
+    "Per",
+    "Cum",
+    "Cmt",
+    "Paz"
+  ],
+  "gregorian_months": [
+    "Ocak",
+    "Şubat",
+    "Mart",
+    "Nisan",
+    "Mayıs",
+    "Haziran",
+    "Temmuz",
+    "Ağustos",
+    "Eylül",
+    "Ekim",
+    "Kasım",
+    "Aralık"
+  ],
+  "gregorian_months_abbr": [
+    "Oca",
+    "Şub",
+    "Mar",
+    "Nis",
+    "May",
+    "Haz",
+    "Tem",
+    "Ağu",
+    "Eyl",
+    "Eki",
+    "Kas",
+    "Ara"
+  ],
+  "hijri_months": [
+    "Muharrem",
+    "Safer",
+    "Rebiülevvel",
+    "Rebiülahir",
+    "Cemaziyelevvel",
+    "Cemaziyelahir",
+    "Recep",
+    "Şaban",
+    "Ramazan",
+    "Şevval",
+    "Zilkade",
+    "Zilhicce"
+  ],
+  "hijri_months_abbr": [
+    "Muh.",
+    "Saf.",
+    "Rab.I",
+    "Rab.II",
+    "Cem.I",
+    "Cem.II",
+    "Rec.",
+    "Şab.",
+    "Ram.",
+    "Şev.",
+    "Zilk.",
+    "Zilh."
+  ]
+}

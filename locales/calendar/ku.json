@@ -1,0 +1,76 @@
+{
+  "weekdays": [
+    "duşem",
+    "sêşem",
+    "çarşem",
+    "pêncşem",
+    "înî",
+    "şemî",
+    "yekşem"
+  ],
+  "weekdays_abbr": [
+    "dşm",
+    "sşm",
+    "çşm",
+    "pşm",
+    "înî",
+    "şem",
+    "yşm"
+  ],
+  "gregorian_months": [
+    "rêbendan",
+    "sibat",
+    "adar",
+    "nîsan",
+    "gulan",
+    "hezîran",
+    "tîrmeh",
+    "tebax",
+    "îlon",
+    "cotmeh",
+    "mijdar",
+    "berfanbar"
+  ],
+  "gregorian_months_abbr": [
+    "rbn",
+    "sbt",
+    "adr",
+    "nsn",
+    "gln",
+    "hzr",
+    "trm",
+    "tbx",
+    "îln",
+    "cot",
+    "mjd",
+    "brf"
+  ],
+  "hijri_months": [
+    "muherem",
+    "sefer",
+    "rebîʿulewel",
+    "rebîʿulaxer",
+    "cemazîyelewel",
+    "cemazîyelaxer",
+    "receb",
+    "şeʿban",
+    "remezan",
+    "şewal",
+    "zîlqeʿde",
+    "zilhece"
+  ],
+  "hijri_months_abbr": [
+    "muh.",
+    "sef.",
+    "reb. Iem",
+    "reb. IIyem",
+    "cmz. Iem",
+    "cmz. IIyem",
+    "rcb.",
+    "şbn.",
+    "rmz.",
+    "şwl.",
+    "zqd.",
+    "zhc."
+  ]
+}

@@ -1,0 +1,76 @@
+{
+  "weekdays": [
+    "maandag",
+    "dinsdag",
+    "woensdag",
+    "donderdag",
+    "vrijdag",
+    "zaterdag",
+    "zondag"
+  ],
+  "weekdays_abbr": [
+    "ma",
+    "di",
+    "wo",
+    "do",
+    "vr",
+    "za",
+    "zo"
+  ],
+  "gregorian_months": [
+    "januari",
+    "februari",
+    "maart",
+    "april",
+    "mei",
+    "juni",
+    "juli",
+    "augustus",
+    "september",
+    "oktober",
+    "november",
+    "december"
+  ],
+  "gregorian_months_abbr": [
+    "jan",
+    "feb",
+    "mrt",
+    "apr",
+    "mei",
+    "jun",
+    "jul",
+    "aug",
+    "sep",
+    "okt",
+    "nov",
+    "dec"
+  ],
+  "hijri_months": [
+    "Moeharram",
+    "Safar",
+    "Rabiʻa al awal",
+    "Rabiʻa al thani",
+    "Joemadʻal awal",
+    "Joemadʻal thani",
+    "Rajab",
+    "Sjaʻaban",
+    "Ramadan",
+    "Sjawal",
+    "Doe al kaʻaba",
+    "Doe al hizja"
+  ],
+  "hijri_months_abbr": [
+    "Moeh.",
+    "Saf.",
+    "Rab. I",
+    "Rab. II",
+    "Joem. I",
+    "Joem. II",
+    "Raj.",
+    "Sja.",
+    "Ram.",
+    "Sjaw.",
+    "Doe al k.",
+    "Doe al h."
+  ]
+}
