@@ -43,6 +43,42 @@ fn default_calendar() -> String {
 fn default_date_format() -> String {
     "short".into()
 }
+fn default_high_latitude_rule() -> String {
+    "middle_of_the_night".into()
+}
+fn default_rounding() -> String {
+    "nearest".into()
+}
+fn default_shafaq() -> String {
+    "general".into()
+}
+fn default_fajr_angle() -> f64 {
+    18.0
+}
+fn default_isha_angle() -> f64 {
+    17.0
+}
+fn default_prayers() -> String {
+    "fajr,sunrise,dhuhr,asr,maghrib,isha".into()
+}
+
+/// Per-prayer minute offsets added to the calculated times (salah
+/// `TimeAdjustment`, distinct from a method's own adjustments).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
+pub struct PrayerAdjustments {
+    #[serde(default)]
+    pub fajr: i64,
+    #[serde(default)]
+    pub sunrise: i64,
+    #[serde(default)]
+    pub dhuhr: i64,
+    #[serde(default)]
+    pub asr: i64,
+    #[serde(default)]
+    pub maghrib: i64,
+    #[serde(default)]
+    pub isha: i64,
+}
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Settings {
@@ -57,6 +93,27 @@ pub struct Settings {
     pub calendar: String,
     #[serde(default = "default_date_format")]
     pub date_format: String,
+    #[serde(default = "default_high_latitude_rule")]
+    pub high_latitude_rule: String,
+    #[serde(default = "default_rounding")]
+    pub rounding: String,
+    #[serde(default = "default_shafaq")]
+    pub shafaq: String,
+    #[serde(default)]
+    pub adjustments: PrayerAdjustments,
+    #[serde(default = "default_fajr_angle")]
+    pub fajr_angle: f64,
+    #[serde(default = "default_isha_angle")]
+    pub isha_angle: f64,
+    #[serde(default)]
+    pub maghrib_angle: f64,
+    #[serde(default)]
+    pub isha_interval: i64,
+    #[serde(default = "default_prayers")]
+    pub prayers: String,
+    /// Directory for --save output; empty = ~/Documents.
+    #[serde(default)]
+    pub output_dir: String,
 }
 
 /// Language from the environment locale (`LC_ALL`, `LC_MESSAGES`, `LANG`,
@@ -69,10 +126,10 @@ fn detect_system_language() -> String {
     for var in ["LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"] {
         if let Ok(value) = std::env::var(var) {
             for part in value.split(':') {
-                if let Some(code) = language_code_from_locale(part) {
-                    if available.iter().any(|a| a == &code) {
-                        return code;
-                    }
+                if let Some(code) = language_code_from_locale(part)
+                    && available.iter().any(|a| a == &code)
+                {
+                    return code;
                 }
             }
         }
@@ -110,6 +167,16 @@ impl Default for Settings {
             time_format: default_time_format(),
             calendar: default_calendar(),
             date_format: default_date_format(),
+            high_latitude_rule: default_high_latitude_rule(),
+            rounding: default_rounding(),
+            shafaq: default_shafaq(),
+            adjustments: PrayerAdjustments::default(),
+            fajr_angle: default_fajr_angle(),
+            isha_angle: default_isha_angle(),
+            maghrib_angle: 0.0,
+            isha_interval: 0,
+            prayers: default_prayers(),
+            output_dir: String::new(),
         }
     }
 }
@@ -118,10 +185,10 @@ pub fn get_settings_path(override_path: Option<&PathBuf>) -> PathBuf {
     if let Some(p) = override_path {
         return p.clone();
     }
-    if let Ok(p) = std::env::var(ENV_CONFIG_PATH) {
-        if !p.is_empty() {
-            return PathBuf::from(shellexpand_tilde(&p));
-        }
+    if let Ok(p) = std::env::var(ENV_CONFIG_PATH)
+        && !p.is_empty()
+    {
+        return PathBuf::from(shellexpand_tilde(&p));
     }
     let base = config_base(
         std::env::var_os("XDG_CONFIG_HOME"),
@@ -213,17 +280,77 @@ pub fn validate(s: &Settings) -> Result<(), String> {
     if s.region.timezone.parse::<chrono_tz::Tz>().is_err() {
         return Err("Invalid timezone".into());
     }
+    if ![
+        "middle_of_the_night",
+        "seventh_of_the_night",
+        "twilight_angle",
+    ]
+    .contains(&s.high_latitude_rule.as_str())
+    {
+        return Err("Invalid high latitude rule".into());
+    }
+    if !["nearest", "up", "none"].contains(&s.rounding.as_str()) {
+        return Err("Invalid rounding".into());
+    }
+    if !["general", "ahmer", "abyad"].contains(&s.shafaq.as_str()) {
+        return Err("Invalid shafaq".into());
+    }
+    let adj = &s.adjustments;
+    if [
+        adj.fajr,
+        adj.sunrise,
+        adj.dhuhr,
+        adj.asr,
+        adj.maghrib,
+        adj.isha,
+    ]
+    .iter()
+    .any(|v| !(-180..=180).contains(v))
+    {
+        return Err("Invalid prayer adjustment".into());
+    }
+    if !(0.0..=90.0).contains(&s.fajr_angle)
+        || !(0.0..=90.0).contains(&s.isha_angle)
+        || !(0.0..=90.0).contains(&s.maghrib_angle)
+        || !(0..=240).contains(&s.isha_interval)
+    {
+        return Err("Invalid custom angle or interval".into());
+    }
+    let known = [
+        "fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha", "qiyam",
+    ];
+    let mut seen = std::collections::HashSet::new();
+    for part in s.prayers.split(',') {
+        let part = part.trim();
+        if !known.contains(&part) || !seen.insert(part.to_string()) {
+            return Err("Invalid prayers list".into());
+        }
+    }
+    if seen.is_empty() {
+        return Err("Invalid prayers list".into());
+    }
     Ok(())
+}
+
+/// Effective --save directory: the configured `output_dir`
+/// (tilde-expanded) or `~/Documents` when unset/empty.
+pub fn resolved_output_dir(s: &Settings) -> PathBuf {
+    let raw = s.output_dir.trim();
+    if raw.is_empty() {
+        dirs_home().join("Documents")
+    } else {
+        PathBuf::from(shellexpand_tilde(raw))
+    }
 }
 
 pub fn load_settings(override_path: Option<&PathBuf>) -> Settings {
     let path = get_settings_path(override_path);
     match fs::read_to_string(&path) {
         Ok(text) => {
-            if let Ok(s) = serde_json::from_str::<Settings>(&text) {
-                if validate(&s).is_ok() {
-                    return s;
-                }
+            if let Ok(s) = serde_json::from_str::<Settings>(&text)
+                && validate(&s).is_ok()
+            {
+                return s;
             }
             // Keep the user's file intact for manual repair instead of
             // silently overwriting it with defaults.
@@ -248,11 +375,11 @@ pub fn save_settings(s: &Settings, override_path: Option<&PathBuf>) -> bool {
     }
     let data = s;
     let path = get_settings_path(override_path);
-    if let Some(parent) = path.parent() {
-        if let Err(e) = fs::create_dir_all(parent) {
-            eprintln!("Could not save settings: {e}");
-            return false;
-        }
+    if let Some(parent) = path.parent()
+        && let Err(e) = fs::create_dir_all(parent)
+    {
+        eprintln!("Could not save settings: {e}");
+        return false;
     }
     let tmp = path.with_extension("json.tmp");
     let text = match serde_json::to_string_pretty(&data) {
@@ -350,6 +477,22 @@ mod tests {
         let loaded = load_settings(Some(&path));
         assert_eq!(loaded.language, Settings::default().language);
         assert_eq!(fs::read_to_string(&path).unwrap(), "{invalid json");
+    }
+    #[test]
+    fn invalid_new_fields_rejected() {
+        for mutate in [
+            (|s: &mut Settings| s.calendar = "julian".into()) as fn(&mut Settings),
+            (|s: &mut Settings| s.date_format = "wide".into()),
+            (|s: &mut Settings| s.high_latitude_rule = "half".into()),
+            (|s: &mut Settings| s.rounding = "bankers".into()),
+            (|s: &mut Settings| s.shafaq = "blue".into()),
+            (|s: &mut Settings| s.prayers = "fajr,unknown".into()),
+            (|s: &mut Settings| s.fajr_angle = 120.0),
+        ] {
+            let mut s = Settings::default();
+            mutate(&mut s);
+            assert!(validate(&s).is_err());
+        }
     }
     #[test]
     fn invalid_range_rejected() {

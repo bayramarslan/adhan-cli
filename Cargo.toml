@@ -10,7 +10,7 @@ name = "adhan-cli"
 path = "src/main.rs"
 
 [dependencies]
-salah = "0.7.6"
+salah = { git = "https://github.com/insha/salah", rev = "7361decf451c99c90687c8a0590a12ed841e6d3f" }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std", "alloc"] }
 chrono-tz = "0.10"
 serde = { version = "1", features = ["derive"] }
