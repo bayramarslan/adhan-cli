@@ -6,8 +6,11 @@ mod utils;
 
 use clap::Parser;
 use language::load_language;
-use menu::{build_table, config_menu, render_prayer_times, show_next_prayer};
-use settings::load_settings;
+use menu::{
+    OutputFormat, build_table, build_table_range, config_menu, render_next_prayer,
+    render_prayer_times,
+};
+use settings::{get_settings_path, load_settings};
 use std::path::PathBuf;
 
 #[derive(Parser, Debug)]
@@ -41,9 +44,103 @@ struct Args {
     #[arg(short = 'l', long, value_name = "LANG")]
     lang: Option<String>,
     /// Show a table of the next N days (1-366)
-    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..=366))]
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u32).range(1..=366), conflicts_with_all = ["from", "to"])]
     days: Option<u32>,
-    /// Save the --times/--days output to a file instead of printing it
+    /// Range start date (YYYY-MM-DD, inclusive), for --days style tables
+    #[arg(long, value_name = "DATE")]
+    from: Option<chrono::NaiveDate>,
+    /// Range end date (YYYY-MM-DD, inclusive)
+    #[arg(long, value_name = "DATE")]
+    to: Option<chrono::NaiveDate>,
+    /// Output format(s), comma-separated or repeated (text/json/csv/ics)
+    #[arg(
+        long = "format",
+        value_name = "FORMAT",
+        value_enum,
+        value_delimiter = ','
+    )]
+    format: Vec<OutputFormat>,
+    /// Override high latitude rule for this run (not saved)
+    #[arg(long, value_name = "RULE")]
+    high_latitude_rule: Option<String>,
+    /// Override rounding (nearest/up) for this run (not saved)
+    #[arg(long, value_name = "ROUNDING")]
+    rounding: Option<String>,
+    /// Override shafaq (general/ahmer/abyad) for this run (not saved)
+    #[arg(long, value_name = "SHAFAQ")]
+    shafaq: Option<String>,
+    /// Override time format (24h/12h) for this run (not saved)
+    #[arg(long, value_name = "FMT")]
+    time_format: Option<String>,
+    /// Override calendar (gregorian/hijri/hijri_tabular) for this run (not saved)
+    #[arg(long, value_name = "CAL")]
+    calendar: Option<String>,
+    /// Override date format (short/unpadded/long/long_abbrev/iso) for this run (not saved)
+    #[arg(long, value_name = "FMT")]
+    date_format: Option<String>,
+    /// Override tracked prayers (comma-separated keys) for this run (not saved)
+    #[arg(long, value_name = "LIST")]
+    prayers: Option<String>,
+    /// Override output directory for --save (not saved)
+    #[arg(long, value_name = "DIR")]
+    output_dir: Option<PathBuf>,
+    /// Prayer adjustments in minutes (not saved)
+    #[arg(long, value_name = "MIN", allow_negative_numbers = true)]
+    adjust_fajr: Option<i64>,
+    #[arg(long, value_name = "MIN", allow_negative_numbers = true)]
+    adjust_sunrise: Option<i64>,
+    #[arg(long, value_name = "MIN", allow_negative_numbers = true)]
+    adjust_dhuhr: Option<i64>,
+    #[arg(long, value_name = "MIN", allow_negative_numbers = true)]
+    adjust_asr: Option<i64>,
+    #[arg(long, value_name = "MIN", allow_negative_numbers = true)]
+    adjust_maghrib: Option<i64>,
+    #[arg(long, value_name = "MIN", allow_negative_numbers = true)]
+    adjust_isha: Option<i64>,
+    /// Custom angles for the OTHER method (not saved)
+    #[arg(long, value_name = "DEG", allow_negative_numbers = true)]
+    fajr_angle: Option<f64>,
+    #[arg(long, value_name = "DEG", allow_negative_numbers = true)]
+    isha_angle: Option<f64>,
+    #[arg(long, value_name = "DEG", allow_negative_numbers = true)]
+    maghrib_angle: Option<f64>,
+    /// Custom Isha interval in minutes for the OTHER method (not saved)
+    #[arg(long, value_name = "MIN")]
+    isha_interval: Option<i64>,
+    /// Print Qibla direction in degrees for the location and exit
+    #[arg(short = 'q', long)]
+    qibla: bool,
+    /// List calculation methods and exit
+    #[arg(long)]
+    methods: bool,
+    /// Print effective settings and exit
+    #[arg(long)]
+    show_config: bool,
+    /// Print the settings file path and exit
+    #[arg(long)]
+    config_path: bool,
+    /// Geocode a city name for this run, e.g. --city London --country UK
+    #[arg(long, value_name = "CITY")]
+    city: Option<String>,
+    /// Country filter for --city (ISO code or English name)
+    #[arg(long, value_name = "COUNTRY")]
+    country: Option<String>,
+    /// Disable colored output
+    #[arg(long)]
+    no_color: bool,
+    /// Strip emojis/symbols from text output
+    #[arg(long)]
+    ascii: bool,
+    /// Save output to the configured output directory with an auto-generated filename
+    #[arg(long)]
+    save: bool,
+    /// Watch mode: re-render periodically (cannot be combined with --output/--save)
+    #[arg(long)]
+    watch: bool,
+    /// Watch refresh interval in seconds (1-3600)
+    #[arg(long, value_name = "SECS", default_value_t = 30, value_parser = clap::value_parser!(u64).range(1..=3600))]
+    watch_interval: u64,
+    /// Save the output to a file instead of printing it
     #[arg(long, value_name = "FILE", value_hint = clap::builder::ValueHint::FilePath)]
     output: Option<PathBuf>,
     /// Print shell completion script to stdout and exit
@@ -58,11 +155,11 @@ struct Args {
 fn emit(text: String, output: &Option<PathBuf>) {
     match output {
         Some(path) => {
-            if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-                if let Err(e) = std::fs::create_dir_all(parent) {
-                    eprintln!("Could not create output directory: {e}");
-                    std::process::exit(1);
-                }
+            if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty())
+                && let Err(e) = std::fs::create_dir_all(parent)
+            {
+                eprintln!("Could not create output directory: {e}");
+                std::process::exit(1);
             }
             match std::fs::write(path, &text) {
                 Ok(()) => println!("Saved to {}", path.display()),
@@ -76,24 +173,89 @@ fn emit(text: String, output: &Option<PathBuf>) {
     }
 }
 
+/// Render one output pass for the selected mode/format.
+fn render_for(
+    settings: &settings::Settings,
+    lang: &language::LangData,
+    args: &Args,
+    range: Option<(chrono::NaiveDate, chrono::NaiveDate)>,
+    format: OutputFormat,
+    color: bool,
+) -> Result<String, String> {
+    if let Some((start, end)) = range {
+        build_table_range(settings, lang, start, end, format)
+    } else if let Some(days) = args.days.filter(|d| *d > 1) {
+        build_table(settings, lang, days, format)
+    } else if args.times {
+        if format == OutputFormat::Text {
+            Ok(render_prayer_times(settings, lang, color))
+        } else {
+            let today = prayer::now_in(settings).date_naive();
+            build_table_range(settings, lang, today, today, format)
+        }
+    } else if format == OutputFormat::Ics {
+        let today = prayer::now_in(settings).date_naive();
+        build_table_range(settings, lang, today, today, format)
+    } else {
+        Ok(render_next_prayer(settings, lang, format))
+    }
+}
+
+fn ascii_filter(text: &str) -> String {
+    text.chars()
+        .filter(|c| {
+            let u = *c as u32;
+            !(0x1f000..=0x1faff).contains(&u) && !(0x2000..=0x2bff).contains(&u) && *c != '\u{fe0f}'
+        })
+        .collect()
+}
+
+fn extension(format: OutputFormat) -> &'static str {
+    match format {
+        OutputFormat::Text => "txt",
+        OutputFormat::Json => "json",
+        OutputFormat::Csv => "csv",
+        OutputFormat::Ics => "ics",
+    }
+}
+
 fn main() {
     let args = Args::parse();
+    if args.no_color {
+        console::set_colors_enabled(false);
+    }
     if args.version {
         println!("adhan-cli {}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
+    if args.methods {
+        for (name, _) in prayer::METHODS {
+            println!("{name}");
+        }
+        return;
+    }
+    if args.config_path {
+        println!("{}", get_settings_path(args.config_file.as_ref()).display());
         return;
     }
     if let Some(shell) = args.completion {
         // Attach concrete value lists so shells can complete them
         // (method/madhab/lang/timezone names) instead of free text.
         use clap::builder::PossibleValuesParser;
-        let lang_codes: Vec<String> = language::get_available_languages()
-            .into_iter()
-            .map(|(code, _)| code)
-            .collect();
-        let timezones: Vec<String> = chrono_tz::TZ_VARIANTS
-            .iter()
-            .map(|tz| tz.to_string())
-            .collect();
+        static LANG_CODES: std::sync::LazyLock<Vec<String>> = std::sync::LazyLock::new(|| {
+            language::get_available_languages()
+                .into_iter()
+                .map(|(code, _)| code)
+                .collect()
+        });
+        static TIMEZONES: std::sync::LazyLock<Vec<String>> = std::sync::LazyLock::new(|| {
+            chrono_tz::TZ_VARIANTS
+                .iter()
+                .map(|tz| tz.to_string())
+                .collect()
+        });
+        let lang_values: Vec<&'static str> = LANG_CODES.iter().map(String::as_str).collect();
+        let timezone_values: Vec<&'static str> = TIMEZONES.iter().map(String::as_str).collect();
         let mut cmd = <Args as clap::CommandFactory>::command()
             .mut_arg("method", |a| {
                 a.value_parser(PossibleValuesParser::new(
@@ -106,20 +268,10 @@ fn main() {
                 ))
             })
             .mut_arg("lang", |a| {
-                a.value_parser(PossibleValuesParser::new(
-                    lang_codes
-                        .into_iter()
-                        .map(|s| &*Box::leak(s.into_boxed_str()))
-                        .collect::<Vec<_>>(),
-                ))
+                a.value_parser(PossibleValuesParser::new(lang_values))
             })
             .mut_arg("timezone", |a| {
-                a.value_parser(PossibleValuesParser::new(
-                    timezones
-                        .into_iter()
-                        .map(|s| &*Box::leak(s.into_boxed_str()))
-                        .collect::<Vec<_>>(),
-                ))
+                a.value_parser(PossibleValuesParser::new(timezone_values))
             });
         clap_complete::generate(shell, &mut cmd, "adhan-cli", &mut std::io::stdout());
         return;
@@ -148,9 +300,126 @@ fn main() {
     if let Some(lang) = &args.lang {
         settings.language = lang.clone();
     }
+    if let Some(city) = &args.city {
+        match utils::geocode_city(city, args.country.as_deref()) {
+            Some((geo, tz)) => {
+                settings.region = settings::Region {
+                    country: geo.country,
+                    city: geo.city,
+                    district: geo.district,
+                    lat: geo.lat,
+                    lon: geo.lon,
+                    timezone: tz.unwrap_or_else(|| settings.region.timezone.clone()),
+                };
+            }
+            None => {
+                eprintln!("City not found: {city}");
+                std::process::exit(1);
+            }
+        }
+    }
+    if let Some(lat) = args.lat {
+        settings.region.lat = lat;
+    }
+    if let Some(lon) = args.lon {
+        settings.region.lon = lon;
+    }
+    if let Some(v) = &args.high_latitude_rule {
+        settings.high_latitude_rule = v.clone();
+    }
+    if let Some(v) = &args.rounding {
+        settings.rounding = v.clone();
+    }
+    if let Some(v) = &args.shafaq {
+        settings.shafaq = v.clone();
+    }
+    if let Some(v) = &args.time_format {
+        settings.time_format = v.clone();
+    }
+    if let Some(v) = &args.calendar {
+        settings.calendar = v.clone();
+    }
+    if let Some(v) = &args.date_format {
+        settings.date_format = v.clone();
+    }
+    if let Some(v) = &args.prayers {
+        settings.prayers = v.clone();
+    }
+    if let Some(v) = &args.output_dir {
+        settings.output_dir = v.to_string_lossy().into_owned();
+    }
+    if let Some(v) = args.adjust_fajr {
+        settings.adjustments.fajr = v;
+    }
+    if let Some(v) = args.adjust_sunrise {
+        settings.adjustments.sunrise = v;
+    }
+    if let Some(v) = args.adjust_dhuhr {
+        settings.adjustments.dhuhr = v;
+    }
+    if let Some(v) = args.adjust_asr {
+        settings.adjustments.asr = v;
+    }
+    if let Some(v) = args.adjust_maghrib {
+        settings.adjustments.maghrib = v;
+    }
+    if let Some(v) = args.adjust_isha {
+        settings.adjustments.isha = v;
+    }
+    if let Some(v) = args.fajr_angle {
+        settings.fajr_angle = v;
+    }
+    if let Some(v) = args.isha_angle {
+        settings.isha_angle = v;
+    }
+    if let Some(v) = args.maghrib_angle {
+        settings.maghrib_angle = v;
+    }
+    if let Some(v) = args.isha_interval {
+        settings.isha_interval = v;
+    }
     if let Err(e) = settings::validate(&settings) {
         eprintln!("{e}");
         std::process::exit(2);
+    }
+    if args.show_config {
+        let r = &settings.region;
+        println!(
+            "config_file={}",
+            get_settings_path(args.config_file.as_ref()).display()
+        );
+        println!("language={}", settings.language);
+        println!("country={}", r.country);
+        println!("city={}", r.city);
+        println!("district={}", r.district);
+        println!("lat={}", r.lat);
+        println!("lon={}", r.lon);
+        println!("timezone={}", r.timezone);
+        println!("method={}", settings.method);
+        println!("madhab={}", settings.madhab);
+        println!("time_format={}", settings.time_format);
+        println!("calendar={}", settings.calendar);
+        println!("date_format={}", settings.date_format);
+        println!("high_latitude_rule={}", settings.high_latitude_rule);
+        println!("rounding={}", settings.rounding);
+        println!("shafaq={}", settings.shafaq);
+        println!("fajr_angle={}", settings.fajr_angle);
+        println!("isha_angle={}", settings.isha_angle);
+        println!("maghrib_angle={}", settings.maghrib_angle);
+        println!("isha_interval={}", settings.isha_interval);
+        println!("prayers={}", settings.prayers);
+        println!(
+            "output_dir={}",
+            settings::resolved_output_dir(&settings).display()
+        );
+        let a = &settings.adjustments;
+        println!("adjust.fajr={}", a.fajr);
+        println!("adjust.sunrise={}", a.sunrise);
+        println!("adjust.dhuhr={}", a.dhuhr);
+        println!("adjust.asr={}", a.asr);
+        println!("adjust.maghrib={}", a.maghrib);
+        println!("adjust.isha={}", a.isha);
+        return;
     }
     let lang = match load_language(&settings.language) {
         Ok(l) => l,
@@ -159,20 +428,123 @@ fn main() {
             std::process::exit(1);
         }
     };
+    if args.watch && (args.output.is_some() || args.save) {
+        eprintln!("--watch cannot be combined with --output/--save");
+        std::process::exit(2);
+    }
+    if args.save && args.output.is_some() {
+        eprintln!("--save cannot be combined with --output");
+        std::process::exit(2);
+    }
+
+    // Resolve the requested date range (from/to) if any.
+    let today = prayer::now_in(&settings).date_naive();
+    let range: Option<(chrono::NaiveDate, chrono::NaiveDate)> =
+        if args.from.is_some() || args.to.is_some() {
+            let start = args.from.unwrap_or(today);
+            let end = args.to.unwrap_or(start);
+            if end < start || (end - start).num_days() + 1 > 366 {
+                eprintln!("Invalid date range (max 366 days)");
+                std::process::exit(2);
+            }
+            Some((start, end))
+        } else {
+            None
+        };
+
+    let formats: Vec<OutputFormat> = if args.format.is_empty() {
+        vec![OutputFormat::Text]
+    } else {
+        args.format.clone()
+    };
+
+    if args.qibla {
+        let dir = salah::prelude::Qiblah::new(salah::prelude::Coordinates::new(
+            settings.region.lat,
+            settings.region.lon,
+        ))
+        .value();
+        println!("{}", lang.fmt("messages.qibla", &[&format!("{dir:.2}")]));
+        return;
+    }
     if args.config {
         config_menu(&mut settings);
-    } else if let Some(days) = args.days.filter(|d| *d > 1) {
-        match build_table(&settings, &lang, days) {
-            Ok(text) => emit(text, &args.output),
-            Err(e) => {
-                eprintln!("Error calculating prayer times: {e}");
-                std::process::exit(1);
+    } else if args.watch {
+        loop {
+            print!("\u{1b}[2J\u{1b}[H");
+            for fmt in &formats {
+                let mut text = match render_for(&settings, &lang, &args, range, *fmt, true) {
+                    Ok(t) => t,
+                    Err(e) => format!("Error calculating prayer times: {e}\n"),
+                };
+                if args.ascii && *fmt == OutputFormat::Text {
+                    text = ascii_filter(&text);
+                }
+                print!("{text}");
+            }
+            use std::io::Write as _;
+            let _ = std::io::stdout().flush();
+            std::thread::sleep(std::time::Duration::from_secs(args.watch_interval));
+        }
+    } else {
+        let color = args.output.is_none()
+            && !args.save
+            && !args.no_color
+            && std::io::IsTerminal::is_terminal(&std::io::stdout());
+        let mut rendered: Vec<(OutputFormat, String)> = Vec::new();
+        for fmt in &formats {
+            match render_for(&settings, &lang, &args, range, *fmt, color) {
+                Ok(mut text) => {
+                    if args.ascii && *fmt == OutputFormat::Text {
+                        text = ascii_filter(&text);
+                    }
+                    rendered.push((*fmt, text));
+                }
+                Err(e) => {
+                    eprintln!("Error calculating prayer times: {e}");
+                    std::process::exit(1);
+                }
             }
         }
-    } else if args.times {
-        let color = args.output.is_none() && std::io::IsTerminal::is_terminal(&std::io::stdout());
-        emit(render_prayer_times(&settings, &lang, color), &args.output);
-    } else {
-        show_next_prayer(&settings, &lang);
+        if args.output.is_some() {
+            if rendered.len() > 1 {
+                eprintln!("Multiple formats require --save (one file per format)");
+                std::process::exit(2);
+            }
+            emit(rendered.into_iter().next().unwrap().1, &args.output);
+        } else if args.save {
+            let dir = settings::resolved_output_dir(&settings);
+            if let Err(e) = std::fs::create_dir_all(&dir) {
+                eprintln!("Could not create output directory: {e}");
+                std::process::exit(1);
+            }
+            let stamp = prayer::now_in(&settings).format("%Y%m%d-%H%M%S");
+            for (fmt, text) in &rendered {
+                let path = dir.join(format!("adhan-cli-{stamp}.{}", extension(*fmt)));
+                match std::fs::write(&path, text) {
+                    Ok(()) => println!("Saved to {}", path.display()),
+                    Err(e) => {
+                        eprintln!("Could not write output file: {e}");
+                        std::process::exit(1);
+                    }
+                }
+            }
+        } else {
+            for (i, (_, text)) in rendered.iter().enumerate() {
+                if i > 0 {
+                    println!("\n---");
+                }
+                print!("{text}");
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod ascii_tests {
+    use super::*;
+    #[test]
+    fn ascii_filter_strips_symbols_keeps_text() {
+        assert_eq!(ascii_filter("🌇 Akşam ◀ ⏰️ 17:43"), " Akşam   17:43");
     }
 }
