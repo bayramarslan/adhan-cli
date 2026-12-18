@@ -4,25 +4,58 @@ use std::time::Duration;
 /// Shared HTTP client (connection pooling + one TLS setup per process,
 /// instead of a fresh client per request).
 pub fn http_client() -> &'static reqwest::blocking::Client {
-    static CLIENT: std::sync::OnceLock<reqwest::blocking::Client> = std::sync::OnceLock::new();
-    CLIENT.get_or_init(reqwest::blocking::Client::new)
+    static CLIENT: std::sync::LazyLock<reqwest::blocking::Client> =
+        std::sync::LazyLock::new(reqwest::blocking::Client::new);
+    &CLIENT
 }
 
 /// Resolve the IANA timezone for coordinates via a lookup API.
 /// Returns `None` on any network/parse failure (callers decide the fallback:
 /// keep the current timezone, or pick manually from the built-in list).
 pub fn resolve_timezone_api(lat: f64, lon: f64) -> Option<String> {
-    let url = format!("https://timeapi.io/api/TimeZone/coordinate?latitude={lat}&longitude={lon}");
-    let resp = http_client()
+    // Primary: Open-Meteo (keyless, reliable). Its forecast endpoint
+    // reports the IANA zone for a position only with `timezone=auto`;
+    // without it every coordinate comes back as GMT.
+    let url = format!(
+        "https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&timezone=auto&current_weather=true"
+    );
+    if let Ok(resp) = http_client()
         .get(&url)
-        .timeout(Duration::from_secs(3))
+        .timeout(Duration::from_secs(5))
         .send()
-        .ok()?;
-    let json = resp.json::<serde_json::Value>().ok()?;
-    json.get("timeZone")
-        .and_then(|v| v.as_str())
-        .filter(|s| !s.is_empty())
-        .map(str::to_string)
+        && resp.status().is_success()
+        && let Ok(json) = resp.json::<serde_json::Value>()
+        && let Some(tz) = json
+            .get("timezone")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.is_empty() && s.parse::<chrono_tz::Tz>().is_ok())
+    {
+        return Some(tz.to_string());
+    }
+
+    // Fallback: timeapi.io, which is intermittently flaky (502s) for
+    // some coordinates — retry a few times with backoff.
+    let url = format!("https://timeapi.io/api/TimeZone/coordinate?latitude={lat}&longitude={lon}");
+    for attempt in 0..3 {
+        if attempt > 0 {
+            std::thread::sleep(Duration::from_millis(400 * (1 << (attempt - 1))));
+        }
+        let resp = http_client()
+            .get(&url)
+            .timeout(Duration::from_secs(4))
+            .send();
+        if let Ok(resp) = resp
+            && resp.status().is_success()
+            && let Ok(json) = resp.json::<serde_json::Value>()
+            && let Some(tz) = json
+                .get("timeZone")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+        {
+            return Some(tz.to_string());
+        }
+    }
+    None
 }
 
 /// All IANA timezone names (built-in list, no network needed).
@@ -255,4 +288,155 @@ pub fn nearest_timezone(lat: f64, lon: f64) -> Option<NearestZone> {
         distance,
         second_distance,
     })
+}
+
+/// A resolved geographic position with human-readable place names.
+#[derive(Debug, Clone, PartialEq)]
+pub struct GeoLocation {
+    pub lat: f64,
+    pub lon: f64,
+    pub country: String,
+    pub city: String,
+    pub district: String,
+}
+
+fn get_json(url: &str) -> Option<serde_json::Value> {
+    let resp = http_client()
+        .get(url)
+        .timeout(Duration::from_secs(5))
+        .send()
+        .ok()?;
+    resp.json().ok()
+}
+
+/// Approximate location from the public IP address (no API key).
+/// Used as a fallback when the region picker API is unavailable.
+pub fn detect_ip_location() -> Option<GeoLocation> {
+    let json = get_json("https://ipwho.is/")?;
+    if json.get("success")?.as_bool() != Some(true) {
+        return None;
+    }
+    let lat = json.get("latitude")?.as_f64()?;
+    let lon = json.get("longitude")?.as_f64()?;
+    let country = json.get("country")?.as_str()?.to_string();
+    let region = json.get("region").and_then(|v| v.as_str()).unwrap_or("");
+    let city = json.get("city").and_then(|v| v.as_str()).unwrap_or("");
+    Some(GeoLocation {
+        lat,
+        lon,
+        country,
+        city: if region.is_empty() {
+            city.to_string()
+        } else {
+            region.to_string()
+        },
+        district: city.to_string(),
+    })
+}
+
+/// Place names for manual coordinates via reverse geocoding.
+/// Falls back to a formatted coordinate label when unavailable.
+pub fn reverse_geocode(lat: f64, lon: f64, lang: &str) -> GeoLocation {
+    let url = format!(
+        "https://api.bigdatacloud.net/data/reverse-geocode-client?latitude={lat}&longitude={lon}&localityLanguage={lang}"
+    );
+    let fallback = || GeoLocation {
+        lat,
+        lon,
+        country: "Custom".to_string(),
+        city: "Custom".to_string(),
+        district: format!("{lat:.4}, {lon:.4}"),
+    };
+    let Some(json) = get_json(&url) else {
+        return fallback();
+    };
+    let country = json
+        .get("countryName")
+        .and_then(|v| v.as_str())
+        .unwrap_or("");
+    let city = json.get("city").and_then(|v| v.as_str()).unwrap_or("");
+    let locality = json.get("locality").and_then(|v| v.as_str()).unwrap_or("");
+    if country.is_empty() && city.is_empty() && locality.is_empty() {
+        return fallback();
+    }
+    GeoLocation {
+        lat,
+        lon,
+        country: if country.is_empty() {
+            "Custom".to_string()
+        } else {
+            country.to_string()
+        },
+        city: if city.is_empty() {
+            locality.to_string()
+        } else {
+            city.to_string()
+        },
+        district: if locality.is_empty() {
+            city.to_string()
+        } else {
+            locality.to_string()
+        },
+    }
+}
+
+/// Geocode a city name (optional country filter) via Open-Meteo's
+/// free, keyless API. Returns the location plus its IANA timezone.
+pub fn geocode_city(name: &str, country: Option<&str>) -> Option<(GeoLocation, Option<String>)> {
+    let enc = |s: &str| {
+        s.replace('%', "%25")
+            .replace(' ', "%20")
+            .replace('&', "%26")
+    };
+    let mut url = format!(
+        "https://geocoding-api.open-meteo.com/v1/search?name={}&count=1&format=json",
+        enc(name)
+    );
+    let country_code = country.map(|c| {
+        let u = c.to_uppercase();
+        if u == "UK" { "GB".to_string() } else { u }
+    });
+    if let Some(c) = &country_code
+        && c.len() == 2
+    {
+        url.push_str(&format!("&countryCode={c}"));
+    }
+    let json = get_json(&url)?;
+    let results = json.get("results")?.as_array()?;
+    let r = match country {
+        // Full country names can't be sent as countryCode; take the
+        // first result whose country name contains the query.
+        Some(c) if c.len() > 2 => results
+            .iter()
+            .find(|r| {
+                r.get("country")
+                    .and_then(|v| v.as_str())
+                    .is_some_and(|country| country.to_lowercase().contains(&c.to_lowercase()))
+            })
+            .or_else(|| results.first())?,
+        _ => results.first()?,
+    };
+    let lat = r.get("latitude")?.as_f64()?;
+    let lon = r.get("longitude")?.as_f64()?;
+    let city_name = r.get("name").and_then(|v| v.as_str()).unwrap_or("");
+    let admin1 = r.get("admin1").and_then(|v| v.as_str()).unwrap_or("");
+    let country_name = r.get("country").and_then(|v| v.as_str()).unwrap_or("");
+    let timezone = r
+        .get("timezone")
+        .and_then(|v| v.as_str())
+        .map(str::to_string);
+    Some((
+        GeoLocation {
+            lat,
+            lon,
+            country: country_name.to_string(),
+            city: if admin1.is_empty() {
+                city_name.to_string()
+            } else {
+                admin1.to_string()
+            },
+            district: city_name.to_string(),
+        },
+        timezone,
+    ))
 }

@@ -1,12 +1,16 @@
-use crate::language::{get_available_languages, load_language, LangData};
-use crate::prayer::{compute, in_tz, now_in, tz_of, MADHABS, METHODS};
-use crate::settings::{save_settings, Settings};
+use crate::language::{CalendarNames, LangData, get_available_languages, load_language};
+use crate::prayer::{
+    ALL_PRAYER_KEYS, HIGH_LATITUDE_RULES, MADHABS, METHODS, ROUNDING_NAMES, compute, in_tz, now_in,
+    tracked_keys, tz_of,
+};
+use crate::settings::{Settings, save_settings};
 use crate::utils::{
-    all_timezones, fold_tr, format_time_delta, fuzzy_score_tr, http_client, resolve_timezone_api,
+    GeoLocation, all_timezones, detect_ip_location, fold_tr, format_time_delta, fuzzy_score_tr,
+    http_client, resolve_timezone_api, reverse_geocode,
 };
 use chrono::{DateTime, Datelike, Duration};
 use console::{Key, Term};
-use dialoguer::{theme::ColorfulTheme, Select};
+use dialoguer::{Select, theme::ColorfulTheme};
 use serde_json::Value;
 
 fn theme() -> ColorfulTheme {
@@ -127,8 +131,13 @@ pub fn config_menu(settings: &mut Settings) {
             "menu.timezone",
             "menu.method",
             "menu.madhab",
+            "menu.high_latitude_rule",
+            "menu.rounding",
+            "menu.adjustments",
+            "menu.custom_angles",
             "menu.time_format",
             "menu.date_calendar",
+            "menu.prayers",
             "menu.exit",
         ]
         .iter()
@@ -156,7 +165,32 @@ pub fn config_menu(settings: &mut Settings) {
                     }
                 }
             }
-            1 => select_region(settings, &lang),
+            1 => loop {
+                let rows = [
+                    lang.get("menu.location_manual"),
+                    lang.get("menu.location_ip"),
+                    lang.get("menu.location_coords"),
+                    lang.get("menu.back"),
+                ];
+                match select(&lang.get("menu.region"), &rows, 0) {
+                    Some(0) => {
+                        if select_region(settings, &lang) {
+                            break;
+                        }
+                    }
+                    Some(1) => {
+                        if select_location_ip(settings, &lang) {
+                            break;
+                        }
+                    }
+                    Some(2) => {
+                        if select_location_manually(settings, &lang) {
+                            break;
+                        }
+                    }
+                    _ => break,
+                }
+            },
             2 => {
                 // Stay in the timezone submenu until Back/Esc; Esc inside
                 // Manual Select returns here instead of the main menu.
@@ -226,6 +260,147 @@ pub fn config_menu(settings: &mut Settings) {
                 }
             }
             5 => {
+                let labels = [
+                    lang.get("menu.hl_middle"),
+                    lang.get("menu.hl_seventh"),
+                    lang.get("menu.hl_twilight"),
+                ];
+                let cur = HIGH_LATITUDE_RULES
+                    .iter()
+                    .position(|(v, _)| *v == settings.high_latitude_rule)
+                    .unwrap_or(0);
+                if let Some(i) = select(&lang.get("menu.high_latitude_rule"), &labels, cur) {
+                    settings.high_latitude_rule = HIGH_LATITUDE_RULES[i].0.to_string();
+                    save_settings(settings, None);
+                }
+            }
+            6 => {
+                let labels = [lang.get("menu.round_nearest"), lang.get("menu.round_up")];
+                let cur = ROUNDING_NAMES
+                    .iter()
+                    .position(|v| **v == settings.rounding)
+                    .unwrap_or(0);
+                if let Some(i) = select(&lang.get("menu.rounding"), &labels, cur) {
+                    settings.rounding = ROUNDING_NAMES[i].to_string();
+                    save_settings(settings, None);
+                }
+            }
+            7 => {
+                // Per-prayer minute adjustments, edited one by one.
+                loop {
+                    let keys = ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"];
+                    let mut rows: Vec<String> = keys
+                        .iter()
+                        .map(|k| {
+                            format!(
+                                "{} ({:+})",
+                                lang.get(&format!("prayers.{k}")),
+                                adj_value(settings, k)
+                            )
+                        })
+                        .collect();
+                    rows.push(lang.get("menu.back"));
+                    match select(&lang.get("menu.adjustments"), &rows, 0) {
+                        Some(i) if i < keys.len() => {
+                            let key = keys[i];
+                            let prompt = format!(
+                                "{} {}",
+                                lang.get(&format!("prayers.{key}")),
+                                lang.get("messages.enter_value")
+                            );
+                            if let Ok(v) = dialoguer::Input::<i64>::new()
+                                .with_prompt(prompt)
+                                .with_initial_text(adj_value(settings, key).to_string())
+                                .interact_text()
+                            {
+                                if (-180..=180).contains(&v) {
+                                    set_adj(settings, key, v);
+                                    save_settings(settings, None);
+                                } else {
+                                    println!("{}", lang.get("messages.invalid_value"));
+                                }
+                            }
+                        }
+                        _ => break,
+                    }
+                }
+            }
+            8 => {
+                // Custom angles/interval for the Other method.
+                loop {
+                    let rows = [
+                        format!("{}: {:.1}", lang.get("prayers.fajr"), settings.fajr_angle),
+                        format!("{}: {:.1}", lang.get("prayers.isha"), settings.isha_angle),
+                        format!(
+                            "{}: {:.1}",
+                            lang.get("prayers.maghrib"),
+                            settings.maghrib_angle
+                        ),
+                        format!("{}: {}", lang.get("prayers.isha"), settings.isha_interval),
+                        lang.get("menu.back"),
+                    ];
+                    match select(&lang.get("menu.custom_angles"), &rows, 0) {
+                        Some(0) => {
+                            if let Ok(v) = dialoguer::Input::<f64>::new()
+                                .with_prompt(lang.get("messages.enter_value"))
+                                .with_initial_text(settings.fajr_angle.to_string())
+                                .interact_text()
+                            {
+                                if (0.0..=90.0).contains(&v) {
+                                    settings.fajr_angle = v;
+                                    save_settings(settings, None);
+                                } else {
+                                    println!("{}", lang.get("messages.invalid_value"));
+                                }
+                            }
+                        }
+                        Some(1) => {
+                            if let Ok(v) = dialoguer::Input::<f64>::new()
+                                .with_prompt(lang.get("messages.enter_value"))
+                                .with_initial_text(settings.isha_angle.to_string())
+                                .interact_text()
+                            {
+                                if (0.0..=90.0).contains(&v) {
+                                    settings.isha_angle = v;
+                                    save_settings(settings, None);
+                                } else {
+                                    println!("{}", lang.get("messages.invalid_value"));
+                                }
+                            }
+                        }
+                        Some(2) => {
+                            if let Ok(v) = dialoguer::Input::<f64>::new()
+                                .with_prompt(lang.get("messages.enter_value"))
+                                .with_initial_text(settings.maghrib_angle.to_string())
+                                .interact_text()
+                            {
+                                if (0.0..=90.0).contains(&v) {
+                                    settings.maghrib_angle = v;
+                                    save_settings(settings, None);
+                                } else {
+                                    println!("{}", lang.get("messages.invalid_value"));
+                                }
+                            }
+                        }
+                        Some(3) => {
+                            if let Ok(v) = dialoguer::Input::<i64>::new()
+                                .with_prompt(lang.get("messages.enter_isha_interval"))
+                                .with_initial_text(settings.isha_interval.to_string())
+                                .interact_text()
+                            {
+                                if (0..=240).contains(&v) {
+                                    settings.isha_interval = v;
+                                    save_settings(settings, None);
+                                } else {
+                                    println!("{}", lang.get("messages.invalid_value"));
+                                }
+                            }
+                        }
+                        _ => break,
+                    }
+                }
+            }
+            9 => {
                 let items = ["24h".to_string(), "12h".to_string()];
                 let cur = items
                     .iter()
@@ -236,7 +411,7 @@ pub fn config_menu(settings: &mut Settings) {
                     save_settings(settings, None);
                 }
             }
-            6 => {
+            10 => {
                 // Stay in this submenu until Back/Esc, so calendar and
                 // format can be adjusted in sequence.
                 loop {
@@ -247,8 +422,16 @@ pub fn config_menu(settings: &mut Settings) {
                     ];
                     match select(&lang.get("menu.date_calendar"), &rows, 0) {
                         Some(0) => {
-                            let labels: Vec<String> =
-                                CALENDARS.iter().map(|(_, l)| l.to_string()).collect();
+                            // Label each calendar with today's date rendered in it.
+                            let today = now_in(settings).date_naive();
+                            let labels: Vec<String> = CALENDARS
+                                .iter()
+                                .map(|(v, l)| {
+                                    let mut trial = settings.clone();
+                                    trial.calendar = (*v).to_string();
+                                    format!("{} — {}", l, fmt_date(&trial, today))
+                                })
+                                .collect();
                             let cur = CALENDARS
                                 .iter()
                                 .position(|(v, _)| *v == settings.calendar)
@@ -259,8 +442,23 @@ pub fn config_menu(settings: &mut Settings) {
                             }
                         }
                         Some(1) => {
-                            let labels: Vec<String> =
-                                DATE_FORMATS.iter().map(|(_, l)| l.to_string()).collect();
+                            // Label each format with today's date rendered in it.
+                            let today = now_in(settings).date_naive();
+                            let labels: Vec<String> = DATE_FORMATS
+                                .iter()
+                                .map(|(v, _)| {
+                                    let mut trial = settings.clone();
+                                    trial.date_format = (*v).to_string();
+                                    let key = match *v {
+                                        "unpadded" => "menu.fmt_unpadded",
+                                        "long" => "menu.fmt_long",
+                                        "long_abbrev" => "menu.fmt_long_abbrev",
+                                        "iso" => "menu.fmt_iso",
+                                        _ => "menu.fmt_short",
+                                    };
+                                    format!("{} — {}", lang.get(key), fmt_date(&trial, today))
+                                })
+                                .collect();
                             let cur = DATE_FORMATS
                                 .iter()
                                 .position(|(v, _)| *v == settings.date_format)
@@ -272,6 +470,33 @@ pub fn config_menu(settings: &mut Settings) {
                         }
                         _ => break,
                     }
+                }
+            }
+            11 => {
+                let labels: Vec<String> = ALL_PRAYER_KEYS
+                    .iter()
+                    .map(|k| lang.get(&format!("prayers.{k}")))
+                    .collect();
+                let tracked = tracked_keys(settings);
+                let defaults: Vec<bool> = ALL_PRAYER_KEYS
+                    .iter()
+                    .map(|k| tracked.contains(k))
+                    .collect();
+                if let Ok(Some(selected)) = dialoguer::MultiSelect::with_theme(&theme())
+                    .with_prompt(lang.get("menu.prayers"))
+                    .items(&labels)
+                    .defaults(&defaults)
+                    .interact_opt()
+                    && !selected.is_empty()
+                {
+                    settings.prayers = ALL_PRAYER_KEYS
+                        .iter()
+                        .enumerate()
+                        .filter(|(i, _)| selected.contains(i))
+                        .map(|(_, k)| *k)
+                        .collect::<Vec<_>>()
+                        .join(",");
+                    save_settings(settings, None);
                 }
             }
             _ => break,
@@ -293,14 +518,33 @@ fn fetch_json(url: &str) -> Result<Value, String> {
         .map_err(|e| e.to_string())
 }
 
-fn label(o: &Value) -> String {
-    match (
-        o.get("name").and_then(|v| v.as_str()),
-        o.get("iso2").and_then(|v| v.as_str()),
-    ) {
-        (Some(n), Some(i)) => format!("{n} ({i})"),
-        (Some(n), _) => n.to_string(),
-        _ => String::new(),
+/// Localized place name from the API record: its `translations`
+/// object (the endpoint's `?lang=` parameter does not localize
+/// `name`), mapping UI language codes whose keys differ (`zh` ->
+/// `zh-CN`, `pt` -> `pt`/`pt-BR`), falling back to `name`.
+fn localized_name<'a>(o: &'a Value, lang: &str) -> &'a str {
+    let keys: &[&str] = match lang {
+        "zh" => &["zh-CN", "zh"],
+        "pt" => &["pt", "pt-BR"],
+        _ => &[lang],
+    };
+    if let Some(translations) = o.get("translations") {
+        for key in keys {
+            if let Some(s) = translations.get(key).and_then(|v| v.as_str())
+                && !s.is_empty()
+            {
+                return s;
+            }
+        }
+    }
+    o.get("name").and_then(|v| v.as_str()).unwrap_or("")
+}
+
+fn label(o: &Value, lang: &str) -> String {
+    let n = localized_name(o, lang);
+    match o.get("iso2").and_then(|v| v.as_str()) {
+        Some(i) if !n.is_empty() => format!("{n} ({i})"),
+        _ => n.to_string(),
     }
 }
 
@@ -308,7 +552,104 @@ fn pick_index(labels: &[String], prompt: &str) -> Option<usize> {
     fuzzy(prompt, labels)
 }
 
-fn select_region(settings: &mut Settings, lang: &LangData) {
+/// Apply a resolved location and settle its timezone:
+/// - an authoritative API timezone (e.g. forced for CN) always wins;
+/// - otherwise a confident zone.tab result overrides a conflicting
+///   API timezone (the API field is wrong for some districts, e.g.
+///   Yakutsk reported as Europe/Moscow);
+/// - with no API timezone, a confident zone.tab result is applied,
+///   and low confidence keeps the old timezone with a hint to sync.
+fn apply_location(
+    settings: &mut Settings,
+    lang: &LangData,
+    geo: GeoLocation,
+    api_timezone: Option<String>,
+    api_authoritative: bool,
+) {
+    let old_timezone = settings.region.timezone.clone();
+    let timezone = api_timezone.clone().unwrap_or_else(|| old_timezone.clone());
+    let district_name = geo.district.clone();
+    settings.region = crate::settings::Region {
+        country: geo.country.clone(),
+        city: geo.city.clone(),
+        district: geo.district,
+        lat: geo.lat,
+        lon: geo.lon,
+        timezone,
+    };
+    save_settings(settings, None);
+    println!(
+        "{}",
+        lang.fmt(
+            "messages.location_updated",
+            &[&district_name, &geo.city, &geo.country]
+        )
+    );
+    if api_authoritative {
+        return;
+    }
+    let nearest = crate::utils::nearest_timezone(geo.lat, geo.lon);
+    let override_zone = match (&api_timezone, &nearest) {
+        // API present but zone.tab confidently disagrees: trust zone.tab.
+        (Some(_), Some(z)) if z.is_confident() && z.name != settings.region.timezone => {
+            Some(z.name.clone())
+        }
+        // No API timezone: confidently apply zone.tab when it differs.
+        (None, Some(z)) if z.is_confident() && z.name != settings.region.timezone => {
+            Some(z.name.clone())
+        }
+        _ => None,
+    };
+    if let Some(zone) = override_zone {
+        settings.region.timezone = zone;
+        save_settings(settings, None);
+        println!(
+            "{}",
+            lang.fmt("messages.timezone_updated", &[&settings.region.timezone])
+        );
+    } else if api_timezone.is_none() && !matches!(&nearest, Some(z) if z.name == old_timezone) {
+        println!("{}", lang.get("messages.timezone_maybe_changed"));
+    }
+}
+
+fn select_location_ip(settings: &mut Settings, lang: &LangData) -> bool {
+    match detect_ip_location() {
+        Some(geo) => {
+            apply_location(settings, lang, geo, None, false);
+            true
+        }
+        None => {
+            println!("{}", lang.get("messages.network_error"));
+            false
+        }
+    }
+}
+
+fn select_location_manually(settings: &mut Settings, lang: &LangData) -> bool {
+    let lat: f64 = match dialoguer::Input::<f64>::new()
+        .with_prompt(lang.get("messages.enter_latitude"))
+        .interact_text()
+    {
+        Ok(v) => v,
+        Err(_) => return false,
+    };
+    let lon: f64 = match dialoguer::Input::<f64>::new()
+        .with_prompt(lang.get("messages.enter_longitude"))
+        .interact_text()
+    {
+        Ok(v) => v,
+        Err(_) => return false,
+    };
+    if !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
+        println!("{}", lang.get("messages.invalid_coordinates"));
+        return false;
+    }
+    let geo = reverse_geocode(lat, lon, &settings.language);
+    apply_location(settings, lang, geo, None, false);
+    true
+}
+
+fn select_region(settings: &mut Settings, lang: &LangData) -> bool {
     // Staged picker (country -> city -> district). Esc goes one stage
     // back: district -> city, city -> country, country -> main menu.
     // Fetched lists are cached so going back does not refetch them.
@@ -322,16 +663,19 @@ fn select_region(settings: &mut Settings, lang: &LangData) {
         if country_idx.is_none() {
             if countries.is_none() {
                 println!("{}", lang.get("messages.loading_countries"));
-                match fetch_json(&format!("{API}/countries/index.json")) {
+                match fetch_json(&format!(
+                    "{API}/countries/index.json?lang={}",
+                    settings.language
+                )) {
                     Ok(Value::Array(a)) => countries = Some(a),
                     _ => {
                         println!("{}", lang.get("messages.network_error"));
-                        return;
+                        return false;
                     }
                 }
             }
             let list = countries.as_ref().unwrap();
-            let names: Vec<String> = list.iter().map(label).collect();
+            let names: Vec<String> = list.iter().map(|o| label(o, &settings.language)).collect();
             match pick_index(&names, &lang.get("messages.select_country")) {
                 Some(i) => {
                     country_idx = Some(i);
@@ -339,7 +683,7 @@ fn select_region(settings: &mut Settings, lang: &LangData) {
                     city_idx = None;
                     districts = None;
                 }
-                None => return,
+                None => return false,
             }
             continue;
         }
@@ -354,7 +698,10 @@ fn select_region(settings: &mut Settings, lang: &LangData) {
                     country_idx = None;
                     continue;
                 };
-                match fetch_json(&format!("{API}/provinces/{cid}/index.json")) {
+                match fetch_json(&format!(
+                    "{API}/provinces/{cid}/index.json?lang={}",
+                    settings.language
+                )) {
                     Ok(Value::Array(a)) => cities = Some(a),
                     _ => {
                         println!("{}", lang.get("messages.network_error"));
@@ -364,7 +711,7 @@ fn select_region(settings: &mut Settings, lang: &LangData) {
                 }
             }
             let list = cities.as_ref().unwrap();
-            let names: Vec<String> = list.iter().map(label).collect();
+            let names: Vec<String> = list.iter().map(|o| label(o, &settings.language)).collect();
             match pick_index(&names, &lang.get("messages.select_city")) {
                 Some(i) => {
                     city_idx = Some(i);
@@ -384,7 +731,10 @@ fn select_region(settings: &mut Settings, lang: &LangData) {
                 city_idx = None;
                 continue;
             };
-            match fetch_json(&format!("{API}/districts/{city_id}/index.json")) {
+            match fetch_json(&format!(
+                "{API}/districts/{city_id}/index.json?lang={}",
+                settings.language
+            )) {
                 Ok(Value::Array(a)) => districts = Some(a),
                 _ => {
                     println!("{}", lang.get("messages.network_error"));
@@ -396,12 +746,7 @@ fn select_region(settings: &mut Settings, lang: &LangData) {
         let list = districts.as_ref().unwrap();
         let names: Vec<String> = list
             .iter()
-            .map(|d| {
-                d.get("name")
-                    .and_then(|v| v.as_str())
-                    .unwrap_or("")
-                    .to_string()
-            })
+            .map(|d| localized_name(d, &settings.language).to_string())
             .collect();
         let Some(district_idx) = pick_index(&names, &lang.get("messages.select_district")) else {
             city_idx = None;
@@ -423,45 +768,57 @@ fn select_region(settings: &mut Settings, lang: &LangData) {
             .and_then(|s| s.parse().ok())
             .or_else(|| district.get("longitude").and_then(|v| v.as_f64()))
             .unwrap_or_default();
-        let district_name = district
-            .get("name")
+        let district_name = localized_name(district, &settings.language).to_string();
+        let mut api_tz_authoritative = false;
+        let mut api_tz = district
+            .get("timezone")
             .and_then(|v| v.as_str())
-            .unwrap_or("")
-            .to_string();
-
-        // Timezone is intentionally not synced here; use Timezone > Auto Sync (or Manual Select).
-        let timezone = settings.region.timezone.clone();
-        settings.region = crate::settings::Region {
-            country: label(country),
-            city: label(city),
-            district: district_name.clone(),
-            lat,
-            lon,
-            timezone,
-        };
-        save_settings(settings, None);
-        println!(
-            "{}",
-            lang.fmt(
-                "messages.location_updated",
-                &[&district_name, &label(city), &label(country)]
-            )
-        );
-        // zone.tab hint: confidently resolve a clearly different zone,
-        // otherwise leave the timezone alone and tell the user.
-        match crate::utils::nearest_timezone(lat, lon) {
-            Some(z) if z.name == settings.region.timezone => {}
-            Some(z) if z.is_confident() => {
-                settings.region.timezone = z.name;
-                save_settings(settings, None);
-                println!(
-                    "{}",
-                    lang.fmt("messages.timezone_updated", &[&settings.region.timezone])
-                );
-            }
-            _ => println!("{}", lang.get("messages.timezone_maybe_changed")),
+            .filter(|tz| tz.parse::<chrono_tz::Tz>().is_ok())
+            .map(str::to_string);
+        // China has a single official timezone (Asia/Shanghai); the
+        // dataset's Asia/Urumqi entry would be two hours off there.
+        if district.get("country_code").and_then(|v| v.as_str()) == Some("CN") {
+            api_tz = Some("Asia/Shanghai".to_string());
+            api_tz_authoritative = true;
         }
-        return;
+        apply_location(
+            settings,
+            lang,
+            GeoLocation {
+                lat,
+                lon,
+                country: label(country, &settings.language),
+                city: label(city, &settings.language),
+                district: district_name,
+            },
+            api_tz,
+            api_tz_authoritative,
+        );
+        return true;
+    }
+}
+
+fn adj_value(settings: &Settings, key: &str) -> i64 {
+    let a = &settings.adjustments;
+    match key {
+        "fajr" => a.fajr,
+        "sunrise" => a.sunrise,
+        "dhuhr" => a.dhuhr,
+        "asr" => a.asr,
+        "maghrib" => a.maghrib,
+        _ => a.isha,
+    }
+}
+
+fn set_adj(settings: &mut Settings, key: &str, value: i64) {
+    let a = &mut settings.adjustments;
+    match key {
+        "fajr" => a.fajr = value,
+        "sunrise" => a.sunrise = value,
+        "dhuhr" => a.dhuhr = value,
+        "asr" => a.asr = value,
+        "maghrib" => a.maghrib = value,
+        _ => a.isha = value,
     }
 }
 
@@ -485,52 +842,66 @@ fn fmt_time(settings: &Settings, at: &DateTime<chrono_tz::Tz>) -> String {
 /// Month/day-name language for long date formats: the UI language when
 /// hijridate supports it (en/ar/bn/tr), else the system locale when
 /// supported, else English.
-fn date_language(settings: &Settings) -> hijridate::Language {
-    use hijridate::Language;
-    if let Some(lang) = Language::from_tag(&settings.language) {
-        return lang;
+fn calendar_names(settings: &Settings) -> CalendarNames {
+    if let Some(names) = crate::language::load_calendar(&settings.language) {
+        return names;
     }
     for var in ["LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"] {
         if let Ok(value) = std::env::var(var) {
             for part in value.split(':') {
-                if let Some(lang) = Language::from_tag(part) {
-                    return lang;
+                let code = part
+                    .split(['_', '-', '.'])
+                    .next()
+                    .unwrap_or("")
+                    .to_ascii_lowercase();
+                if let Some(names) = crate::language::load_calendar(&code) {
+                    return names;
                 }
             }
         }
     }
-    Language::English
+    crate::language::load_calendar("en").unwrap_or_default()
 }
 
-fn fmt_gregorian(
-    settings: &Settings,
-    date: chrono::NaiveDate,
-    lang: hijridate::Language,
-) -> String {
-    let g = hijridate::Gregorian::new(date.year(), date.month() as u8, date.day() as u8);
+fn pick_or<'a>(arr: &'a [String], idx: usize, fallback: &'a str) -> &'a str {
+    arr.get(idx).map(|s| s.as_str()).unwrap_or(fallback)
+}
+
+fn fmt_gregorian(settings: &Settings, date: chrono::NaiveDate, names: &CalendarNames) -> String {
+    let wd_idx = date.weekday().num_days_from_monday() as usize;
+    let weekday_full = date.format("%A").to_string();
+    let weekday = pick_or(&names.weekdays, wd_idx, &weekday_full);
+    let month_full_cow = date.format("%B").to_string();
+    let month = pick_or(
+        &names.gregorian_months,
+        (date.month() - 1) as usize,
+        &month_full_cow,
+    );
     match settings.date_format.as_str() {
-        "long" | "long_abbrev" => match g {
-            Ok(g) => {
-                let weekday = g.day_name_in(lang);
-                let month = g.month_name_in(lang);
-                if settings.date_format == "long_abbrev" && lang == hijridate::Language::English {
-                    format!(
-                        "{:.3}, {:02} {:.3} {}",
-                        weekday,
-                        date.day(),
-                        month,
-                        date.year()
-                    )
-                } else {
-                    format!("{}, {} {} {}", weekday, date.day(), month, date.year())
-                }
-            }
-            Err(_) => date.format("%d %B %Y").to_string(),
-        },
+        "long" => format!("{}, {} {} {}", weekday, date.day(), month, date.year()),
+        "long_abbrev" => {
+            let wd_abbr = pick_or(&names.weekdays_abbr, wd_idx, weekday);
+            let mon_abbr = pick_or(
+                &names.gregorian_months_abbr,
+                (date.month() - 1) as usize,
+                month,
+            );
+            format!(
+                "{}, {:02} {} {}",
+                wd_abbr,
+                date.day(),
+                mon_abbr,
+                date.year()
+            )
+        }
         "iso" => date.format("%Y-%m-%d").to_string(),
         "unpadded" => format!("{}/{}/{}", date.day(), date.month(), date.year()),
         _ => date.format("%d.%m.%Y").to_string(),
     }
+}
+
+fn epoch_date() -> chrono::NaiveDate {
+    chrono::NaiveDate::from_ymd_opt(622, 7, 19).unwrap()
 }
 
 /// Tabular (civil) Islamic date for a Gregorian date, via Julian day count.
@@ -552,9 +923,7 @@ fn tabular_hijri(date: chrono::NaiveDate) -> (i32, u8, u8) {
     let mut rem = days - before_year(y);
     let mut m = 1u8;
     loop {
-        let len = if m == 12 && leap {
-            30
-        } else if m % 2 == 1 {
+        let len = if m % 2 == 1 || (m == 12 && leap) {
             30
         } else {
             29
@@ -570,29 +939,16 @@ fn tabular_hijri(date: chrono::NaiveDate) -> (i32, u8, u8) {
 
 fn fmt_hijri_parts(
     settings: &Settings,
-    lang: hijridate::Language,
     weekday: &str,
     year: i32,
     month: u8,
     day: u8,
     month_name: &str,
+    month_abbr: &str,
 ) -> String {
-    const EN_MONTH_ABBR: [&str; 12] = [
-        "Muh", "Saf", "Rab I", "Rab II", "Jum I", "Jum II", "Raj", "Sha", "Ram", "Shaw", "Dhu Q",
-        "Dhu H",
-    ];
     match settings.date_format.as_str() {
         "long" => format!("{}, {} {} {}", weekday, day, month_name, year),
-        "long_abbrev" if lang == hijridate::Language::English => {
-            format!(
-                "{:.3}, {} {} {}",
-                weekday,
-                day,
-                EN_MONTH_ABBR[(month - 1) as usize],
-                year
-            )
-        }
-        "long_abbrev" => format!("{}, {} {} {}", weekday, day, month_name, year),
+        "long_abbrev" => format!("{}, {} {} {}", weekday, day, month_abbr, year),
         "iso" => format!("{year:04}-{month:02}-{day:02}"),
         "unpadded" => format!("{day}/{month}/{year}"),
         _ => format!("{day:02}.{month:02}.{year}"),
@@ -602,36 +958,50 @@ fn fmt_hijri_parts(
 /// Date per settings: calendar (Gregorian / Umm al-Qura Hijri / tabular
 /// Hijri) crossed with date format (short/unpadded/long/long_abbrev/iso).
 fn fmt_date(settings: &Settings, date: chrono::NaiveDate) -> String {
-    let lang = date_language(settings);
+    let names = calendar_names(settings);
+    let wd_idx = date.weekday().num_days_from_monday() as usize;
+    let weekday_fb = date.format("%A").to_string();
+    let weekday_name = pick_or(&names.weekdays, wd_idx, &weekday_fb).to_string();
     let greg = hijridate::Gregorian::new(date.year(), date.month() as u8, date.day() as u8);
-    let weekday_name = greg
-        .as_ref()
-        .map(|g| g.day_name_in(lang))
-        .unwrap_or_default();
     match settings.calendar.as_str() {
         "hijri" => match greg {
             Ok(g) => {
                 let h = g.to_hijri();
                 let (y, m, d) = h.datetuple();
-                fmt_hijri_parts(
-                    settings,
-                    lang,
-                    &weekday_name,
-                    y,
-                    m,
-                    d,
-                    h.month_name_in(lang),
-                )
+                let en_months = hijridate::Language::English.hijri_month_names();
+                let full = pick_or(
+                    &names.hijri_months,
+                    (m - 1) as usize,
+                    en_months[(m - 1) as usize],
+                );
+                let abbr = pick_or(&names.hijri_months_abbr, (m - 1) as usize, full);
+                fmt_hijri_parts(settings, &weekday_name, y, m, d, full, abbr)
             }
-            Err(_) => fmt_gregorian(settings, date, lang),
+            Err(_) => fmt_gregorian(settings, date, &names),
         },
-        "hijri_tabular" => {
+        "hijri_tabular" if date >= epoch_date() => {
             let (y, m, d) = tabular_hijri(date);
-            let month_name = lang.hijri_month_names()[(m - 1) as usize];
-            fmt_hijri_parts(settings, lang, &weekday_name, y, m, d, month_name)
+            let en_months = hijridate::Language::English.hijri_month_names();
+            let full = pick_or(
+                &names.hijri_months,
+                (m - 1) as usize,
+                en_months[(m - 1) as usize],
+            );
+            let abbr = pick_or(&names.hijri_months_abbr, (m - 1) as usize, full);
+            fmt_hijri_parts(settings, &weekday_name, y, m, d, full, abbr)
         }
-        _ => fmt_gregorian(settings, date, lang),
+        _ => fmt_gregorian(settings, date, &names),
     }
+}
+
+/// Output format for --times/--days/default views.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default, clap::ValueEnum)]
+pub enum OutputFormat {
+    #[default]
+    Text,
+    Json,
+    Csv,
+    Ics,
 }
 
 /// Emoji representing each prayer (used in the next-prayer view).
@@ -648,15 +1018,13 @@ fn prayer_emoji(prayer: salah::prelude::Prayer) -> &'static str {
     }
 }
 
-pub fn show_next_prayer(settings: &Settings, lang: &LangData) {
+pub fn render_next_prayer(settings: &Settings, lang: &LangData, format: OutputFormat) -> String {
+    use std::fmt::Write as _;
     let tz = tz_of(settings);
     let now = now_in(settings);
     let day = match compute(settings, now.date_naive()) {
         Ok(d) => d,
-        Err(e) => {
-            println!("Error calculating prayer time: {e}");
-            return;
-        }
+        Err(e) => return format!("Error calculating prayer time: {e}\n"),
     };
     type Row = (salah::prelude::Prayer, String, DateTime<chrono_tz::Tz>);
     let mut current: Option<Row> = None;
@@ -674,14 +1042,60 @@ pub fn show_next_prayer(settings: &Settings, lang: &LangData) {
         }
         current = Some(row);
     }
-    if next.is_none() {
-        if let Some(fajr) = tomorrow_fajr(settings, now) {
-            next = Some((salah::prelude::Prayer::Fajr, lang.get("prayers.fajr"), fajr));
-        }
+    if next.is_none()
+        && let Some(fajr) = tomorrow_fajr(settings, now)
+    {
+        next = Some((salah::prelude::Prayer::Fajr, lang.get("prayers.fajr"), fajr));
     }
     let Some((next_prayer, next_name, next_at)) = next else {
-        return;
+        return String::new();
     };
+    if format != OutputFormat::Text {
+        let entry = |prayer: salah::prelude::Prayer, name: &str, at: &DateTime<chrono_tz::Tz>| {
+            serde_json::json!({
+                "name": prayer_key(prayer),
+                "label": name,
+                "emoji": prayer_emoji(prayer),
+                "time": at.format("%H:%M").to_string(),
+            })
+        };
+        let d = Duration::seconds((next_at - now).num_seconds());
+        let mut next_obj = entry(next_prayer, &next_name, &next_at);
+        next_obj["remaining"] =
+            serde_json::Value::String(format_time_delta(d.to_std().unwrap_or_default(), lang));
+        next_obj["remaining_seconds"] = serde_json::json!(d.num_seconds());
+        if format == OutputFormat::Json {
+            let mut root = serde_json::json!({
+                "now": now.format("%Y-%m-%dT%H:%M:%S%:z").to_string(),
+                "timezone": settings.region.timezone,
+                "next": next_obj,
+            });
+            if let Some((cp, name, at)) = &current {
+                root["current"] = entry(*cp, name, at);
+            }
+            return format!("{}\n", serde_json::to_string_pretty(&root).unwrap());
+        }
+        let esc = |f: &str| -> String {
+            if f.contains([',', '"', '\n']) {
+                format!("\"{}\"", f.replace('"', "\"\""))
+            } else {
+                f.to_string()
+            }
+        };
+        let mut out = String::from("section,name,time,remaining\n");
+        if let Some((_cp, name, at)) = &current {
+            let _ = writeln!(out, "current,{},{},", esc(name), at.format("%H:%M"));
+        }
+        let _ = writeln!(
+            out,
+            "next,{},{},{}",
+            esc(&next_name),
+            next_at.format("%H:%M"),
+            esc(&format_time_delta(d.to_std().unwrap_or_default(), lang))
+        );
+        return out;
+    }
+    let mut out = String::new();
     // Both lines share the same emoji column and name width so the ':'
     // separators line up.
     let width = [
@@ -695,34 +1109,41 @@ pub fn show_next_prayer(settings: &Settings, lang: &LangData) {
     .unwrap_or(0);
     let pad = |name: &str| " ".repeat(width - unicode_width::UnicodeWidthStr::width(name));
     let clock_label = lang.get("messages.time_label");
-    println!(
+    writeln!(
+        out,
         "⏳️ {}{} : {}",
         clock_label,
         " ".repeat(
             width.saturating_sub(unicode_width::UnicodeWidthStr::width(clock_label.as_str()))
         ),
         fmt_time(settings, &now)
-    );
+    )
+    .unwrap();
     if let Some((cp, name, at)) = &current {
         let arrow = active_style().apply_to("◀").to_string();
-        println!(
+        writeln!(
+            out,
             "{} {}{} : {} {}",
             prayer_emoji(*cp),
             name,
             pad(name),
             fmt_time(settings, at),
             arrow
-        );
+        )
+        .unwrap();
     }
     let d = Duration::seconds((next_at - now).num_seconds());
-    println!(
+    writeln!(
+        out,
         "{} {}{} : {} ⏰️ {}",
         prayer_emoji(next_prayer),
         next_name,
         pad(&next_name),
         fmt_time(settings, &next_at),
         format_time_delta(d.to_std().unwrap_or_default(), lang)
-    );
+    )
+    .unwrap();
+    out
 }
 
 pub fn prayer_key(p: salah::prelude::Prayer) -> &'static str {
@@ -816,40 +1237,125 @@ pub fn render_prayer_times(settings: &Settings, lang: &LangData, color: bool) ->
             }
         }
     }
-    if !marked {
-        if let Some(fajr) = tomorrow_fajr(settings, now) {
-            writeln!(out).unwrap();
-            let d = Duration::seconds((fajr - now).num_seconds());
-            let fajr_name = lang.get("prayers.fajr");
-            let fajr_pad =
-                " ".repeat(width - unicode_width::UnicodeWidthStr::width(fajr_name.as_str()));
-            writeln!(
-                out,
-                " {fajr_name}{fajr_pad} : {} ⏰️ {}",
-                fmt_time(settings, &fajr),
-                format_time_delta(d.to_std().unwrap_or_default(), lang)
-            )
-            .unwrap();
-        }
+    if !marked && let Some(fajr) = tomorrow_fajr(settings, now) {
+        writeln!(out).unwrap();
+        let d = Duration::seconds((fajr - now).num_seconds());
+        let fajr_name = lang.get("prayers.fajr");
+        let fajr_pad =
+            " ".repeat(width - unicode_width::UnicodeWidthStr::width(fajr_name.as_str()));
+        writeln!(
+            out,
+            " {fajr_name}{fajr_pad} : {} ⏰️ {}",
+            fmt_time(settings, &fajr),
+            format_time_delta(d.to_std().unwrap_or_default(), lang)
+        )
+        .unwrap();
     }
     out
 }
 
-/// Multi-day table: `# | Fajr | Sunrise | Dhuhr | Asr | Maghrib | Isha | Date`
-/// (prayer and date headers localized), one row per day starting today.
-pub fn build_table(settings: &Settings, lang: &LangData, days: u32) -> Result<String, String> {
+/// Multi-day table over an inclusive date range:
+/// `# | Fajr | Sunrise | Dhuhr | Asr | Maghrib | Isha | Date`
+/// (text headers are localized; machine formats use stable keys,
+/// 24h `HH:MM` times and ISO Gregorian dates).
+pub fn build_table_range(
+    settings: &Settings,
+    lang: &LangData,
+    start: chrono::NaiveDate,
+    end: chrono::NaiveDate,
+    format: OutputFormat,
+) -> Result<String, String> {
     use std::fmt::Write as _;
     let tz = tz_of(settings);
-    let today = now_in(settings).date_naive();
-    let mut header: Vec<String> = vec!["#".to_string()];
-    for p in ["fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha"] {
+    let count = (end - start).num_days() + 1;
+    if count <= 0 {
+        return Err("Invalid date range".to_string());
+    }
+
+    if format == OutputFormat::Ics {
+        let mut out = String::from("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//adhan-cli//EN\r\n");
+        for offset in 0..count {
+            let date = start + Duration::days(offset);
+            let day = compute(settings, date)?;
+            for (prayer, t) in &day.0 {
+                let local = in_tz(*t, tz);
+                let _ = writeln!(
+                    out,
+                    "BEGIN:VEVENT\r\nUID:adhan-cli-{}-{}@adhan-cli\r\nDTSTAMP:{}\r\nDTSTART:{}\r\nSUMMARY:{}\r\nEND:VEVENT",
+                    date.format("%Y%m%d"),
+                    prayer_key(*prayer),
+                    chrono::Utc::now().format("%Y%m%dT%H%M%SZ"),
+                    local.format("%Y%m%dT%H%M%S"),
+                    lang.get(&format!("prayers.{}", prayer_key(*prayer)))
+                );
+            }
+        }
+        out.push_str("END:VCALENDAR\r\n");
+        return Ok(out);
+    }
+
+    if format != OutputFormat::Text {
+        let mut out = String::new();
+        let tracked = crate::prayer::tracked_keys(settings);
+        let mut csv_rows: Vec<String> = Vec::new();
+        let mut json_rows: Vec<serde_json::Value> = Vec::new();
+        for offset in 0..count {
+            let date = start + Duration::days(offset);
+            let day = compute(settings, date)?;
+            let times: Vec<String> = day
+                .0
+                .iter()
+                .map(|(_, t)| in_tz(*t, tz).format("%H:%M").to_string())
+                .collect();
+            if format == OutputFormat::Csv {
+                let mut row = format!("{}", offset + 1);
+                for t in &times {
+                    row.push_str(&format!(",{t}"));
+                }
+                row.push_str(&format!(",{}", date.format("%Y-%m-%d")));
+                csv_rows.push(row);
+            } else {
+                let mut obj = serde_json::Map::new();
+                obj.insert("index".into(), serde_json::json!(offset + 1));
+                obj.insert(
+                    "date".into(),
+                    serde_json::json!(date.format("%Y-%m-%d").to_string()),
+                );
+                for ((prayer, _), t) in day.0.iter().zip(&times) {
+                    obj.insert(prayer_key(*prayer).into(), serde_json::json!(t));
+                }
+                if settings.calendar != "gregorian" {
+                    obj.insert(
+                        "hijri_date".into(),
+                        serde_json::json!(fmt_date(settings, date)),
+                    );
+                }
+                json_rows.push(serde_json::Value::Object(obj));
+            }
+        }
+        if format == OutputFormat::Csv {
+            writeln!(out, "index,{},date", tracked.join(",")).unwrap();
+            for row in &csv_rows {
+                writeln!(out, "{row}").unwrap();
+            }
+            return Ok(out);
+        }
+        return Ok(format!(
+            "{}\n",
+            serde_json::to_string_pretty(&serde_json::Value::Array(json_rows)).unwrap()
+        ));
+    }
+
+    let tracked = crate::prayer::tracked_keys(settings);
+    let mut header: Vec<String> = vec![lang.get("messages.index_label")];
+    for p in &tracked {
         header.push(lang.get(&format!("prayers.{p}")));
     }
     header.push(lang.get("messages.date_label"));
 
     let mut rows: Vec<Vec<String>> = Vec::new();
-    for offset in 0..days {
-        let date = today + Duration::days(offset as i64);
+    for offset in 0..count {
+        let date = start + Duration::days(offset);
         let day = compute(settings, date)?;
         let mut row = vec![format!("{}", offset + 1)];
         for (_, t) in &day.0 {
@@ -901,9 +1407,46 @@ pub fn build_table(settings: &Settings, lang: &LangData, days: u32) -> Result<St
     Ok(out)
 }
 
+/// Next `days` days starting today (see `build_table_range`).
+pub fn build_table(
+    settings: &Settings,
+    lang: &LangData,
+    days: u32,
+    format: OutputFormat,
+) -> Result<String, String> {
+    let today = now_in(settings).date_naive();
+    let end = today + Duration::days(days.saturating_sub(1) as i64);
+    build_table_range(settings, lang, today, end, format)
+}
+
 #[cfg(test)]
-mod tests {
+mod localized_name_tests {
     use super::*;
+    #[test]
+    fn prefers_translations_with_ui_code_mapping() {
+        let v = serde_json::json!({
+            "name": "Germany",
+            "iso2": "DE",
+            "translations": {"de": "Deutschland", "tr": "Almanya", "zh-CN": "德国"}
+        });
+        assert_eq!(localized_name(&v, "de"), "Deutschland");
+        assert_eq!(localized_name(&v, "tr"), "Almanya");
+        assert_eq!(localized_name(&v, "zh"), "德国");
+        assert_eq!(localized_name(&v, "en"), "Germany");
+        assert_eq!(label(&v, "tr"), "Almanya (DE)");
+    }
+}
+
+#[cfg(test)]
+mod format_tests {
+    use super::*;
+
+    fn test_settings() -> Settings {
+        Settings {
+            language: "en".into(),
+            ..Settings::default()
+        }
+    }
 
     #[test]
     fn tabular_conversion_known_dates() {
@@ -920,8 +1463,7 @@ mod tests {
     #[test]
     fn date_format_variants() {
         let date = chrono::NaiveDate::from_ymd_opt(2026, 12, 14).unwrap();
-        let mut s = Settings::default();
-        s.language = "en".into();
+        let mut s = test_settings();
         s.calendar = "gregorian".into();
         s.date_format = "long".into();
         assert_eq!(fmt_date(&s, date), "Monday, 14 December 2026");
@@ -933,5 +1475,50 @@ mod tests {
         s.language = "tr".into();
         s.date_format = "long".into();
         assert!(fmt_date(&s, date).contains("Recep"));
+        s.calendar = "hijri_tabular".into();
+        s.date_format = "iso".into();
+        assert_eq!(fmt_date(&s, date), "1448-07-04");
+    }
+
+    #[test]
+    fn table_range_json_csv_ics() {
+        let s = test_settings();
+        let lang = crate::language::load_language("en").unwrap();
+        let start = chrono::NaiveDate::from_ymd_opt(2026, 12, 20).unwrap();
+        let end = chrono::NaiveDate::from_ymd_opt(2026, 12, 22).unwrap();
+
+        let json_text = build_table_range(&s, &lang, start, end, OutputFormat::Json).unwrap();
+        let rows: Vec<serde_json::Value> = serde_json::from_str(&json_text).unwrap();
+        assert_eq!(rows.len(), 3);
+        assert_eq!(rows[0]["index"], 1);
+        assert_eq!(rows[0]["date"], "2026-12-20");
+        assert!(rows[0]["fajr"].as_str().is_some());
+
+        let csv = build_table_range(&s, &lang, start, end, OutputFormat::Csv).unwrap();
+        let lines: Vec<&str> = csv.lines().collect();
+        assert_eq!(lines.len(), 4);
+        assert_eq!(
+            lines[0],
+            "#,fajr,sunrise,dhuhr,asr,maghrib,isha,date".replace("#", "index")
+        );
+        assert!(lines[1].starts_with("1,"));
+
+        let ics = build_table_range(&s, &lang, start, end, OutputFormat::Ics).unwrap();
+        assert!(ics.starts_with("BEGIN:VCALENDAR"));
+        assert_eq!(
+            ics.matches("BEGIN:VEVENT").count(),
+            3 * s.prayers.split(',').count()
+        );
+        assert!(ics.trim_end().ends_with("END:VCALENDAR"));
+    }
+
+    #[test]
+    fn next_prayer_json_shape() {
+        let s = test_settings();
+        let lang = crate::language::load_language("en").unwrap();
+        let text = render_next_prayer(&s, &lang, OutputFormat::Json);
+        let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+        assert!(v["next"]["time"].as_str().is_some());
+        assert!(v["next"]["remaining_seconds"].as_i64().is_some());
     }
 }
