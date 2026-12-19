@@ -294,7 +294,7 @@ fn main() {
                 ))
             })
             .mut_arg("rounding", |a| {
-                a.value_parser(PossibleValuesParser::new(["nearest", "up", "none"]))
+                a.value_parser(PossibleValuesParser::new(prayer::ROUNDING_NAMES))
             })
             .mut_arg("shafaq", |a| {
                 a.value_parser(PossibleValuesParser::new(["general", "ahmer", "abyad"]))
