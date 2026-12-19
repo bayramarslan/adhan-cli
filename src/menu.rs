@@ -1,14 +1,14 @@
 use crate::language::{CalendarNames, LangData, get_available_languages};
 use crate::prayer::{
-    ALL_PRAYER_KEYS, HIGH_LATITUDE_RULES, MADHABS, METHODS, ROUNDING_NAMES, compute, in_tz, now_in,
-    tracked_keys, tz_of,
+    ALL_PRAYER_KEYS, HIGH_LATITUDE_RULES, MADHABS, METHODS, ROUNDING_NAMES, compute, compute_all,
+    current_tracked, in_tz, now_in, tracked_keys, tz_of,
 };
 use crate::settings::{Settings, save_settings};
 use crate::utils::{
     GeoLocation, all_timezones, detect_ip_location, fold_tr, format_time_delta, fuzzy_score_tr,
     http_client, resolve_timezone_api, reverse_geocode,
 };
-use chrono::{DateTime, Datelike, Duration};
+use chrono::{DateTime, Datelike, Duration, Utc};
 use console::{Key, Term};
 use dialoguer::{Select, theme::ColorfulTheme};
 use serde_json::Value;
@@ -1047,12 +1047,14 @@ fn set_adj(settings: &mut Settings, key: &str, value: i64) {
     }
 }
 
-fn tomorrow_fajr(
+fn tomorrow_next_prayer(
     settings: &Settings,
     now: DateTime<chrono_tz::Tz>,
-) -> Option<DateTime<chrono_tz::Tz>> {
+) -> Option<(salah::prelude::Prayer, DateTime<chrono_tz::Tz>)> {
     let day = compute(settings, now.date_naive() + Duration::days(1)).ok()?;
-    Some(in_tz(day.0[0].1, tz_of(settings)))
+    day.0
+        .first()
+        .map(|(prayer, time)| (*prayer, in_tz(*time, tz_of(settings))))
 }
 
 /// Clock time per settings: `12h` -> `05:44 PM`, otherwise `17:44`.
@@ -1251,8 +1253,23 @@ pub fn render_next_prayer(settings: &Settings, lang: &LangData, format: OutputFo
         Ok(d) => d,
         Err(e) => return format!("Error calculating prayer time: {e}\n"),
     };
+    let all = match compute_all(settings, now.date_naive()) {
+        Ok(d) => d,
+        Err(e) => return format!("Error calculating prayer time: {e}\n"),
+    };
     type Row = (salah::prelude::Prayer, String, DateTime<chrono_tz::Tz>);
-    let mut current: Option<Row> = None;
+    let current: Option<Row> =
+        current_tracked(&day, &all, now.with_timezone(&Utc)).and_then(|prayer| {
+            day.0.iter().find_map(|(p, t)| {
+                (*p == prayer).then(|| {
+                    (
+                        *p,
+                        lang.get(&format!("prayers.{}", prayer_key(*p))),
+                        in_tz(*t, tz),
+                    )
+                })
+            })
+        });
     let mut next: Option<Row> = None;
     for (prayer, t) in &day.0 {
         let local = in_tz(*t, tz);
@@ -1265,12 +1282,15 @@ pub fn render_next_prayer(settings: &Settings, lang: &LangData, format: OutputFo
             next = Some(row);
             break;
         }
-        current = Some(row);
     }
     if next.is_none()
-        && let Some(fajr) = tomorrow_fajr(settings, now)
+        && let Some((prayer, at)) = tomorrow_next_prayer(settings, now)
     {
-        next = Some((salah::prelude::Prayer::Fajr, lang.get("prayers.fajr"), fajr));
+        next = Some((
+            prayer,
+            lang.get(&format!("prayers.{}", prayer_key(prayer))),
+            at,
+        ));
     }
     let Some((next_prayer, next_name, next_at)) = next else {
         return String::new();
@@ -1398,6 +1418,12 @@ pub fn render_prayer_times(settings: &Settings, lang: &LangData, color: bool) ->
             return format!("Error calculating prayer times: {e}\n");
         }
     };
+    let all = match compute_all(settings, now.date_naive()) {
+        Ok(d) => d,
+        Err(e) => {
+            return format!("Error calculating prayer times: {e}\n");
+        }
+    };
     let header = lang.get("messages.prayer_times_header");
     // Prayer names vary in length by language (e.g. Indonesian
     // "Matahari terbit"); pad to the widest name's display width so the
@@ -1430,9 +1456,10 @@ pub fn render_prayer_times(settings: &Settings, lang: &LangData, color: bool) ->
     // Rule spans the longest rendered row: one leading space + widest
     // name + " : " + time + the current-period marker suffix (" ◀").
     writeln!(out, "{}", "-".repeat(width + 11)).unwrap();
-    // The period currently in progress (last prayer at or before now),
-    // marked by a left-pointing arrow after its time.
-    let current = rows.iter().rposition(|(_, local)| *local <= now);
+    // The period currently in progress is marked only when the latest
+    // elapsed prayer is itself in the tracked-prayers list.
+    let current = current_tracked(&day, &all, now.with_timezone(&Utc))
+        .and_then(|prayer| day.0.iter().position(|(tracked, _)| *tracked == prayer));
     let mut marked = false;
     for (i, (name, local)) in rows.iter().enumerate() {
         let pad = " ".repeat(width - unicode_width::UnicodeWidthStr::width(name.as_str()));
@@ -1467,16 +1494,15 @@ pub fn render_prayer_times(settings: &Settings, lang: &LangData, color: bool) ->
             }
         }
     }
-    if !marked && let Some(fajr) = tomorrow_fajr(settings, now) {
+    if !marked && let Some((prayer, at)) = tomorrow_next_prayer(settings, now) {
         writeln!(out).unwrap();
-        let d = Duration::seconds((fajr - now).num_seconds());
-        let fajr_name = lang.get("prayers.fajr");
-        let fajr_pad =
-            " ".repeat(width - unicode_width::UnicodeWidthStr::width(fajr_name.as_str()));
+        let d = Duration::seconds((at - now).num_seconds());
+        let name = lang.get(&format!("prayers.{}", prayer_key(prayer)));
+        let pad = " ".repeat(width - unicode_width::UnicodeWidthStr::width(name.as_str()));
         writeln!(
             out,
-            " {fajr_name}{fajr_pad} : {} ⏰️ {}",
-            fmt_time(settings, &fajr),
+            " {name}{pad} : {} ⏰️ {}",
+            fmt_time(settings, &at),
             format_time_delta(d.to_std().unwrap_or_default(), lang)
         )
         .unwrap();

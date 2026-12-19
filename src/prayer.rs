@@ -132,6 +132,19 @@ fn parameters_for(settings: &Settings) -> Result<Parameters, String> {
 }
 
 pub fn compute(settings: &Settings, date: NaiveDate) -> Result<DayTimes, String> {
+    let all = compute_all(settings, date)?;
+    let tracked = tracked_keys(settings);
+    Ok(DayTimes(
+        all.0
+            .into_iter()
+            .filter(|(prayer, _)| tracked.contains(&prayer_key_of(*prayer)))
+            .collect(),
+    ))
+}
+
+/// Full prayer schedule for a day, regardless of which prayers are
+/// included in the tracked-prayers setting.
+pub fn compute_all(settings: &Settings, date: NaiveDate) -> Result<DayTimes, String> {
     let coords = Coordinates::new(settings.region.lat, settings.region.lon);
     let pt = PrayerSchedule::new()
         .on(date)
@@ -139,7 +152,6 @@ pub fn compute(settings: &Settings, date: NaiveDate) -> Result<DayTimes, String>
         .with_configuration(parameters_for(settings)?)
         .calculate()
         .map_err(|e| e.to_string())?;
-    let tracked = tracked_keys(settings);
     // salah stores maghrib_angle but never applies it (Maghrib is
     // taken straight from sunset), so for the custom OTHER method
     // apply an approximate delay here: the sun's vertical speed is
@@ -154,7 +166,6 @@ pub fn compute(settings: &Settings, date: NaiveDate) -> Result<DayTimes, String>
         DAY_PRAYERS
             .iter()
             .copied()
-            .filter(|prayer| tracked.contains(&prayer_key_of(*prayer)))
             .map(|prayer| {
                 let t = pt.time(prayer);
                 if prayer == Prayer::Maghrib {
@@ -165,6 +176,24 @@ pub fn compute(settings: &Settings, date: NaiveDate) -> Result<DayTimes, String>
             })
             .collect(),
     ))
+}
+
+/// Return the current prayer only when it is in the tracked list.
+///
+/// An untracked prayer still ends the previous prayer period. For example,
+/// after Isha begins, Maghrib is no longer the current prayer even if Isha
+/// is absent from the tracked-prayers setting.
+pub fn current_tracked(tracked: &DayTimes, all: &DayTimes, now: DateTime<Utc>) -> Option<Prayer> {
+    let current = all
+        .0
+        .iter()
+        .rfind(|(_, time)| *time <= now)
+        .map(|(p, _)| *p)?;
+    tracked
+        .0
+        .iter()
+        .find(|(p, _)| *p == current)
+        .map(|(p, _)| *p)
 }
 
 pub fn tz_of(settings: &Settings) -> Tz {
@@ -393,5 +422,24 @@ mod params_tests {
         };
         let day = compute(&s, NaiveDate::from_ymd_opt(2026, 12, 15).unwrap()).unwrap();
         assert_eq!(day.0.len(), 2);
+    }
+
+    #[test]
+    fn untracked_next_prayer_ends_tracked_current_period() {
+        use chrono::TimeZone;
+
+        let maghrib = Utc.with_ymd_and_hms(2026, 12, 15, 18, 0, 0).unwrap();
+        let isha = Utc.with_ymd_and_hms(2026, 12, 15, 20, 0, 0).unwrap();
+        let tracked = DayTimes(vec![(Prayer::Maghrib, maghrib)]);
+        let all = DayTimes(vec![(Prayer::Maghrib, maghrib), (Prayer::Isha, isha)]);
+
+        let before_isha = Utc.with_ymd_and_hms(2026, 12, 15, 19, 0, 0).unwrap();
+        assert_eq!(
+            current_tracked(&tracked, &all, before_isha),
+            Some(Prayer::Maghrib)
+        );
+
+        let after_isha = Utc.with_ymd_and_hms(2026, 12, 15, 21, 0, 0).unwrap();
+        assert_eq!(current_tracked(&tracked, &all, after_isha), None);
     }
 }
