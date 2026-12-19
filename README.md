@@ -79,6 +79,7 @@ Options:
       --date-format <FMT>          Override date format (short/unpadded/long/long_abbrev/iso) for this run (not saved)
       --prayers <LIST>             Override tracked prayers (comma-separated keys) for this run (not saved)
       --output-dir <DIR>           Override output directory for --save (not saved)
+      --icon-style <STYLE>         Override icon style (emoji/nerd/none) for this run (not saved)
       --adjust-fajr <MIN>          Prayer adjustments in minutes (not saved)
       --adjust-sunrise <MIN>       
       --adjust-dhuhr <MIN>         
@@ -91,7 +92,10 @@ Options:
       --isha-interval <MIN>        Custom Isha interval in minutes for the OTHER method (not saved)
   -q, --qibla                      Print Qibla direction in degrees for the location and exit
       --methods                    List calculation methods and exit
-      --show-config                Print effective settings and exit
+      --show-config                Print effective settings as JSON and exit
+      --check-update               Check for a newer release and exit
+  -u, --update                     Check for a newer release and apply it, then exit
+      --save-config                Write the effective settings (overrides included) to the config file and exit
       --config-path                Print the settings file path and exit
       --city <CITY>                Geocode a city name for this run, e.g. --city London --country UK
       --country <COUNTRY>          Country filter for --city (ISO code or English name)
@@ -140,10 +144,26 @@ Options:
 - `-q/--qibla` — print the Qibla direction in degrees.
 - `--methods`, `--show-config`, `--config-path` — list methods,
   print effective settings, or print the settings file path.
+- `--show-config` — print the effective settings as JSON
+- `--check-update`, `-u/--update` — check GitHub's latest release now
+  (and apply it). Automatic checks follow the `update_check` setting
+  (`off`/`hourly`/`daily`/`weekly`/`monthly`, default daily); the last
+  check time, snooze and skipped version live in `update-state.json`
+  next to the settings file. When a newer version is found the CLI
+  asks once: update now, remind me in 7 days, or skip this version.
+  (exact `settings.json` content, overrides included) to stdout.
+- `--save-config` (alias `--write`) — write the effective
+  settings (overrides included) to the config file, e.g.
+  `adhan-cli --icon-style=nerd --save-config` makes it the default.
 - `--city <CITY> [--country <COUNTRY>]` — geocode a city for this
   run without opening the interactive picker.
 - `--no-color`, `--ascii` — disable colored output / strip
   emojis and symbols from text output.
+- `--icon-style emoji|nerd|none` — per-run icon style override:
+  `emoji` (default, colored), `nerd` (Nerd Font glyphs), or `none`
+  (icons removed).
+  Also settable as `"icon_style"` in the settings file (there is
+  no config-menu entry for it).
 - Salah settings can be overridden per run: `--high-latitude-rule`,
   `--rounding`, `--shafaq`, `--time-format`, `--calendar`,
   `--date-format`, `--prayers`, `--output-dir`, `--adjust-*`,

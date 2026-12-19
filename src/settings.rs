@@ -58,6 +58,15 @@ fn default_fajr_angle() -> f64 {
 fn default_isha_angle() -> f64 {
     17.0
 }
+fn default_update_check() -> String {
+    "daily".into()
+}
+fn default_active_color() -> String {
+    "green".into()
+}
+fn default_icon_style() -> String {
+    "emoji".into()
+}
 fn default_prayers() -> String {
     "fajr,sunrise,dhuhr,asr,maghrib,isha".into()
 }
@@ -114,6 +123,13 @@ pub struct Settings {
     /// Directory for --save output; empty = ~/Documents.
     #[serde(default)]
     pub output_dir: String,
+    #[serde(default = "default_icon_style")]
+    pub icon_style: String,
+    #[serde(default = "default_active_color")]
+    pub active_color: String,
+    /// How often to check for a newer release: off/hourly/daily/weekly/monthly.
+    #[serde(default = "default_update_check")]
+    pub update_check: String,
 }
 
 /// Language from the environment locale (`LC_ALL`, `LC_MESSAGES`, `LANG`,
@@ -177,6 +193,9 @@ impl Default for Settings {
             isha_interval: 0,
             prayers: default_prayers(),
             output_dir: String::new(),
+            icon_style: default_icon_style(),
+            active_color: default_active_color(),
+            update_check: default_update_check(),
         }
     }
 }
@@ -277,6 +296,19 @@ pub fn validate(s: &Settings) -> Result<(), String> {
     if !["short", "long", "unpadded", "long_abbrev", "iso"].contains(&s.date_format.as_str()) {
         return Err("Invalid date format".into());
     }
+    if !["emoji", "nerd", "none"].contains(&s.icon_style.as_str()) {
+        return Err("Invalid icon style".into());
+    }
+    if ![
+        "green", "yellow", "cyan", "magenta", "red", "blue", "white", "none",
+    ]
+    .contains(&s.active_color.as_str())
+    {
+        return Err("Invalid active color".into());
+    }
+    if !["off", "hourly", "daily", "weekly", "monthly"].contains(&s.update_check.as_str()) {
+        return Err("Invalid update check interval".into());
+    }
     if s.region.timezone.parse::<chrono_tz::Tz>().is_err() {
         return Err("Invalid timezone".into());
     }
@@ -347,10 +379,14 @@ pub fn load_settings(override_path: Option<&PathBuf>) -> Settings {
     let path = get_settings_path(override_path);
     match fs::read_to_string(&path) {
         Ok(text) => {
-            if let Ok(s) = serde_json::from_str::<Settings>(&text)
-                && validate(&s).is_ok()
-            {
-                return s;
+            if let Ok(mut s) = serde_json::from_str::<Settings>(&text) {
+                // `mono` was removed; migrate stored values to emoji.
+                if s.icon_style == "mono" {
+                    s.icon_style = "emoji".into();
+                }
+                if validate(&s).is_ok() {
+                    return s;
+                }
             }
             // Keep the user's file intact for manual repair instead of
             // silently overwriting it with defaults.

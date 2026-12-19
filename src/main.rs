@@ -2,10 +2,10 @@ mod language;
 mod menu;
 mod prayer;
 mod settings;
+mod update;
 mod utils;
 
 use clap::Parser;
-use language::load_language;
 use menu::{
     OutputFormat, build_table, build_table_range, config_menu, render_next_prayer,
     render_prayer_times,
@@ -78,11 +78,14 @@ struct Args {
     /// Override date format (short/unpadded/long/long_abbrev/iso) for this run (not saved)
     #[arg(long, value_name = "FMT")]
     date_format: Option<String>,
+    /// Override icon style (emoji/nerd/none) for this run (not saved)
+    #[arg(long, value_name = "STYLE")]
+    icon_style: Option<String>,
     /// Override tracked prayers (comma-separated keys) for this run (not saved)
     #[arg(long, value_name = "LIST")]
     prayers: Option<String>,
     /// Override output directory for --save (not saved)
-    #[arg(long, value_name = "DIR")]
+    #[arg(long, value_name = "DIR", value_hint = clap::builder::ValueHint::DirPath)]
     output_dir: Option<PathBuf>,
     /// Prayer adjustments in minutes (not saved)
     #[arg(long, value_name = "MIN", allow_negative_numbers = true)]
@@ -113,9 +116,18 @@ struct Args {
     /// List calculation methods and exit
     #[arg(long)]
     methods: bool,
-    /// Print effective settings and exit
+    /// Check for a newer release and exit
+    #[arg(long = "check-update")]
+    check_update: bool,
+    /// Check for a newer release and apply it, then exit
+    #[arg(short = 'u', long)]
+    update: bool,
+    /// Print effective settings as JSON and exit
     #[arg(long)]
     show_config: bool,
+    /// Write the effective settings (overrides included) to the config file and exit
+    #[arg(long, visible_alias = "write")]
+    save_config: bool,
     /// Print the settings file path and exit
     #[arg(long)]
     config_path: bool,
@@ -270,6 +282,45 @@ fn main() {
             .mut_arg("lang", |a| {
                 a.value_parser(PossibleValuesParser::new(lang_values))
             })
+            .mut_arg("icon_style", |a| {
+                a.value_parser(PossibleValuesParser::new(["emoji", "nerd", "none"]))
+            })
+            .mut_arg("high_latitude_rule", |a| {
+                a.value_parser(PossibleValuesParser::new(
+                    prayer::HIGH_LATITUDE_RULES
+                        .iter()
+                        .map(|(n, _)| *n)
+                        .collect::<Vec<_>>(),
+                ))
+            })
+            .mut_arg("rounding", |a| {
+                a.value_parser(PossibleValuesParser::new(["nearest", "up", "none"]))
+            })
+            .mut_arg("shafaq", |a| {
+                a.value_parser(PossibleValuesParser::new(["general", "ahmer", "abyad"]))
+            })
+            .mut_arg("time_format", |a| {
+                a.value_parser(PossibleValuesParser::new(["24h", "12h"]))
+            })
+            .mut_arg("calendar", |a| {
+                a.value_parser(PossibleValuesParser::new([
+                    "gregorian",
+                    "hijri",
+                    "hijri_tabular",
+                ]))
+            })
+            .mut_arg("date_format", |a| {
+                a.value_parser(PossibleValuesParser::new([
+                    "short",
+                    "unpadded",
+                    "long",
+                    "long_abbrev",
+                    "iso",
+                ]))
+            })
+            .mut_arg("prayers", |a| {
+                a.value_parser(PossibleValuesParser::new(prayer::ALL_PRAYER_KEYS))
+            })
             .mut_arg("timezone", |a| {
                 a.value_parser(PossibleValuesParser::new(timezone_values))
             });
@@ -342,6 +393,9 @@ fn main() {
     if let Some(v) = &args.date_format {
         settings.date_format = v.clone();
     }
+    if let Some(v) = &args.icon_style {
+        settings.icon_style = v.clone();
+    }
     if let Some(v) = &args.prayers {
         settings.prayers = v.clone();
     }
@@ -382,52 +436,36 @@ fn main() {
         eprintln!("{e}");
         std::process::exit(2);
     }
+    if args.save_config {
+        if settings::save_settings(&settings, args.config_file.as_ref()) {
+            println!(
+                "Saved to {}",
+                settings::get_settings_path(args.config_file.as_ref()).display()
+            );
+            return;
+        }
+        std::process::exit(1);
+    }
     if args.show_config {
-        let r = &settings.region;
-        println!(
-            "config_file={}",
-            get_settings_path(args.config_file.as_ref()).display()
-        );
-        println!("language={}", settings.language);
-        println!("country={}", r.country);
-        println!("city={}", r.city);
-        println!("district={}", r.district);
-        println!("lat={}", r.lat);
-        println!("lon={}", r.lon);
-        println!("timezone={}", r.timezone);
-        println!("method={}", settings.method);
-        println!("madhab={}", settings.madhab);
-        println!("time_format={}", settings.time_format);
-        println!("calendar={}", settings.calendar);
-        println!("date_format={}", settings.date_format);
-        println!("high_latitude_rule={}", settings.high_latitude_rule);
-        println!("rounding={}", settings.rounding);
-        println!("shafaq={}", settings.shafaq);
-        println!("fajr_angle={}", settings.fajr_angle);
-        println!("isha_angle={}", settings.isha_angle);
-        println!("maghrib_angle={}", settings.maghrib_angle);
-        println!("isha_interval={}", settings.isha_interval);
-        println!("prayers={}", settings.prayers);
-        println!(
-            "output_dir={}",
-            settings::resolved_output_dir(&settings).display()
-        );
-        let a = &settings.adjustments;
-        println!("adjust.fajr={}", a.fajr);
-        println!("adjust.sunrise={}", a.sunrise);
-        println!("adjust.dhuhr={}", a.dhuhr);
-        println!("adjust.asr={}", a.asr);
-        println!("adjust.maghrib={}", a.maghrib);
-        println!("adjust.isha={}", a.isha);
+        println!("{}", serde_json::to_string_pretty(&settings).unwrap());
         return;
     }
-    let lang = match load_language(&settings.language) {
+    let lang = match language::load_language_with_style(&settings.language, &settings.icon_style) {
         Ok(l) => l,
         Err(e) => {
             eprintln!("{e}");
             std::process::exit(1);
         }
     };
+    if args.check_update || args.update {
+        update::run_forced(args.config_file.as_ref(), &lang, args.update);
+        return;
+    }
+    let plain_text_run = args.format.is_empty()
+        || (args.format.len() == 1 && matches!(args.format[0], OutputFormat::Text));
+    if plain_text_run && args.output.is_none() && !args.save && !args.watch && !args.qibla {
+        update::maybe_prompt(&settings, args.config_file.as_ref(), &lang);
+    }
     if args.watch && (args.output.is_some() || args.save) {
         eprintln!("--watch cannot be combined with --output/--save");
         std::process::exit(2);
@@ -477,6 +515,9 @@ fn main() {
                     Ok(t) => t,
                     Err(e) => format!("Error calculating prayer times: {e}\n"),
                 };
+                if *fmt == OutputFormat::Text {
+                    text = utils::apply_icon_style(&text, &settings.icon_style);
+                }
                 if args.ascii && *fmt == OutputFormat::Text {
                     text = ascii_filter(&text);
                 }
@@ -495,6 +536,9 @@ fn main() {
         for fmt in &formats {
             match render_for(&settings, &lang, &args, range, *fmt, color) {
                 Ok(mut text) => {
+                    if *fmt == OutputFormat::Text {
+                        text = utils::apply_icon_style(&text, &settings.icon_style);
+                    }
                     if args.ascii && *fmt == OutputFormat::Text {
                         text = ascii_filter(&text);
                     }
