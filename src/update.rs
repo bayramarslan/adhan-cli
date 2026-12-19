@@ -194,7 +194,10 @@ fn apply_update(lang: &LangData, latest: &Latest) -> Result<(), String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let dir = exe.parent().unwrap_or(Path::new("."));
     let tmp = dir.join(".adhan-cli-download");
-    download(&latest.url, &tmp)?;
+    if let Err(e) = download(&latest.url, &tmp) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
+    }
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -204,7 +207,10 @@ fn apply_update(lang: &LangData, latest: &Latest) -> Result<(), String> {
     // truncated binary behind. On Windows the running .exe cannot be
     // overwritten; fall back to a direct copy and report the URL.
     let staged = dir.join(".adhan-cli-new");
-    std::fs::copy(&tmp, &staged).map_err(|e| format!("{e} ({})", latest.page_url))?;
+    if let Err(e) = std::fs::copy(&tmp, &staged) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(format!("{e} ({})", latest.page_url));
+    }
     let _ = std::fs::remove_file(&tmp);
     match std::fs::rename(&staged, &exe) {
         Ok(()) => {
