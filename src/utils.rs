@@ -2,10 +2,16 @@ use crate::language::LangData;
 use std::time::Duration;
 
 /// Shared HTTP client (connection pooling + one TLS setup per process,
-/// instead of a fresh client per request).
+/// instead of a fresh client per request). A connect timeout bounds
+/// dead-network stalls; every call site also sets a total timeout.
 pub fn http_client() -> &'static reqwest::blocking::Client {
     static CLIENT: std::sync::LazyLock<reqwest::blocking::Client> =
-        std::sync::LazyLock::new(reqwest::blocking::Client::new);
+        std::sync::LazyLock::new(|| {
+            reqwest::blocking::Client::builder()
+                .connect_timeout(Duration::from_secs(5))
+                .build()
+                .unwrap_or_else(|_| reqwest::blocking::Client::new())
+        });
     &CLIENT
 }
 

@@ -141,6 +141,8 @@ fn download(url: &str, dest: &Path) -> Result<(), String> {
             "wget",
             vec![
                 "-q".into(),
+                "--timeout=15".into(),
+                "--tries=2".into(),
                 "-O".into(),
                 dest.display().to_string(),
                 url.into(),
@@ -150,6 +152,12 @@ fn download(url: &str, dest: &Path) -> Result<(), String> {
             "curl",
             vec![
                 "-fsSL".into(),
+                "--connect-timeout".into(),
+                "15".into(),
+                "--max-time".into(),
+                "300".into(),
+                "--retry".into(),
+                "1".into(),
                 "-o".into(),
                 dest.display().to_string(),
                 url.into(),
