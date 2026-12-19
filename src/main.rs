@@ -558,6 +558,7 @@ fn main() {
                     | Ok(console::Key::Char('Q'))
                     | Ok(console::Key::Escape)
                     | Ok(console::Key::Char('\x03'))
+                    | Ok(console::Key::Char('\x04'))
                     | Ok(console::Key::Enter) => break 'watch,
                     Ok(_) => continue,
                     Err(_) => break,
