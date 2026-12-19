@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Bump the package version from Conventional Commits since the last
-# version tag (vX.Y.Z): BREAKING CHANGE / "!" -> major,
-# feat -> minor, fix/perf -> patch, anything else -> no change.
-# Falls back to the current Cargo.toml version as the base when no
-# version tag exists yet. Usage: bump-version.sh [--dry-run]
+# version bump (or the last version tag when no bump commit exists):
+# BREAKING CHANGE / "!" -> major, feat -> minor, fix/perf -> patch,
+# anything else -> no change. Commits that are not pushed yet are
+# always considered: the range starts at the last bump commit, which
+# is itself unpushed until released, so everything after it (pushed
+# or not) counts toward the next bump. Usage: bump-version.sh [--dry-run]
 
 set -euo pipefail
 
@@ -17,12 +19,20 @@ case "${1:-}" in
     *) echo "Usage: $0 [--dry-run]" >&2; exit 2 ;;
 esac
 
+CURRENT="$(sed -n 's/^version = "\([^"]*\)".*/\1/p' Cargo.toml | head -n1)"
+LAST_BUMP="$(git log -1 --pretty=%H --grep='^chore(release): bump version to ' 2>/dev/null || true)"
 LAST_TAG="$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || true)"
-if [[ -n "$LAST_TAG" ]]; then
+if [[ -n "$LAST_BUMP" ]]; then
+    # Base is the current (possibly unreleased/unpushed) version; the
+    # range covers every commit since that bump, pushed or not.
+    BASE="$CURRENT"
+    RANGE="$LAST_BUMP..HEAD"
+    LAST_TAG="last bump ${LAST_BUMP:0:7}"
+elif [[ -n "$LAST_TAG" ]]; then
     BASE="${LAST_TAG#v}"
     RANGE="$LAST_TAG..HEAD"
 else
-    BASE="$(sed -n 's/^version = "\([^"]*\)".*/\1/p' Cargo.toml | head -n1)"
+    BASE="$CURRENT"
     RANGE="HEAD"
 fi
 
