@@ -440,3 +440,70 @@ pub fn geocode_city(name: &str, country: Option<&str>) -> Option<(GeoLocation, O
         timezone,
     ))
 }
+
+/// Emoji -> Nerd Font (Font Awesome) glyph replacements. Only glyphs
+/// verified present in common Nerd Fonts are mapped; unmapped emojis
+/// are kept as-is.
+pub const NERD_ICONS: &[(&str, &str)] = &[
+    ("🌐", "\u{f0ac}"),
+    ("📍", "\u{f041}"),
+    ("🕌", "\u{eed3}"),
+    ("📏", "\u{f0e97}"),
+    ("📐", "\u{ee31}"),
+    ("📿", "\u{eeda}"),
+    ("🎨", "\u{f1fc}"),
+    ("📡", "\u{f017}"),
+    ("📖", "\u{eedc}"),
+    ("🧭", "\u{f14e}"),
+    ("🔢", "\u{f162}"),
+    ("🔧", "\u{f1de}"),
+    ("⏱️", "\u{f2f2}"),
+    ("📅", "\u{f073}"),
+    ("🗓️", "\u{f073}"),
+    ("🔙", "\u{f060}"),
+    ("🔄", "\u{f01e}"),
+    ("✋", "\u{f256}"),
+    ("📁", "\u{f07b}"),
+    ("⏳️", "\u{f017}"),
+    ("⏰️", "\u{f0f3}"),
+    ("⚖️", "\u{f24e}"),
+    ("🌙", "\u{f186}"),
+    ("🌅", "\u{f185}"),
+    ("☀️", "\u{f185}"),
+    ("⛅️", "\u{f185}"),
+    ("🌇", "\u{f185}"),
+    ("🌃", "\u{f186}"),
+    ("🌌", "\u{f005}"),
+];
+
+/// Apply an icon style to rendered text: `nerd` swaps known emojis
+/// for Nerd Font glyphs, `none` strips them, otherwise unchanged.
+pub fn apply_icon_style(text: &str, style: &str) -> String {
+    match style {
+        "nerd" => {
+            let mut out = text.to_string();
+            for (emoji, glyph) in NERD_ICONS {
+                let replacement = format!("{glyph} ");
+                out = out.replace(&format!("{emoji}\u{fe0f}"), &replacement);
+                out = out.replace(emoji, &replacement);
+            }
+            out
+        }
+        "none" => {
+            let mut out = text.to_string();
+            // Keep a visible separator where the countdown alarm icon was.
+            out = out.replace("⏰\u{fe0f} ", "· ");
+            out = out.replace("⏰ ", "· ");
+            for (emoji, _) in NERD_ICONS {
+                // Remove the emoji together with one following space so
+                // no stray gap remains where the icon used to be.
+                out = out.replace(&format!("{emoji}\u{fe0f} "), "");
+                out = out.replace(&format!("{emoji} "), "");
+                out = out.replace(&format!("{emoji}\u{fe0f}"), "");
+                out = out.replace(emoji, "");
+            }
+            out
+        }
+        _ => text.to_string(),
+    }
+}

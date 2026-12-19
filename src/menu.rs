@@ -1,4 +1,4 @@
-use crate::language::{CalendarNames, LangData, get_available_languages, load_language};
+use crate::language::{CalendarNames, LangData, get_available_languages};
 use crate::prayer::{
     ALL_PRAYER_KEYS, HIGH_LATITUDE_RULES, MADHABS, METHODS, ROUNDING_NAMES, compute, in_tz, now_in,
     tracked_keys, tz_of,
@@ -31,13 +31,64 @@ const DATE_FORMATS: &[(&str, &str)] = &[
     ("iso", "ISO"),
 ];
 
-/// Style for the current prayer row/marker: bright green from the
-/// terminal palette (ANSI 92), so it follows the user's theme.
-fn active_style() -> console::Style {
-    console::Style::new().green().bright()
+/// Style for the current prayer row/marker from the `active_color`
+/// setting (bright terminal-palette color; `none` disables it).
+/// Configurable only via the settings file, not the menu.
+fn active_style(settings: &Settings) -> Option<console::Style> {
+    let style = console::Style::new();
+    Some(match settings.active_color.as_str() {
+        "yellow" => style.yellow().bright(),
+        "cyan" => style.cyan().bright(),
+        "magenta" => style.magenta().bright(),
+        "red" => style.red().bright(),
+        "blue" => style.blue().bright(),
+        "white" => style.white().bright(),
+        "none" => return None,
+        _ => style.green().bright(),
+    })
 }
 
-fn select(prompt: &str, items: &[String], default: usize) -> Option<usize> {
+/// Lowercase the first letter when a sentence-initial phrase follows
+/// another word (e.g. "Güneş Değer girin" -> "Güneş değer girin").
+/// German keeps the capital: nouns stay capitalized mid-sentence.
+/// Scripts without letter case are unaffected.
+fn mid_sentence(text: &str, lang_code: &str) -> String {
+    if lang_code == "de" {
+        return text.to_string();
+    }
+    let mut chars = text.chars();
+    match chars.next() {
+        None => text.to_string(),
+        Some(first) => {
+            let lower = match first {
+                // Turkish dotted/dotless I fold correctly.
+                'İ' if matches!(lang_code, "tr" | "az") => "i".to_string(),
+                'I' if matches!(lang_code, "tr" | "az") => "ı".to_string(),
+                _ => first.to_lowercase().collect(),
+            };
+            lower + chars.as_str()
+        }
+    }
+}
+
+/// Current location as shown at the top of the Location submenu.
+fn current_location_label(settings: &Settings) -> String {
+    let parts: Vec<&str> = [
+        settings.region.district.as_str(),
+        settings.region.city.as_str(),
+        settings.region.country.as_str(),
+    ]
+    .into_iter()
+    .filter(|s| !s.trim().is_empty())
+    .collect();
+    if parts.is_empty() {
+        format!("{:.2}, {:.2}", settings.region.lat, settings.region.lon)
+    } else {
+        parts.join(", ")
+    }
+}
+
+pub fn select(prompt: &str, items: &[String], default: usize) -> Option<usize> {
     Select::with_theme(&theme())
         .with_prompt(prompt)
         .items(items)
@@ -91,12 +142,16 @@ fn fuzzy_with_default(prompt: &str, items: &[String], default: usize) -> Option<
                 return None;
             }
             Ok(Key::ArrowUp) => {
-                sel = sel.saturating_sub(1);
+                // Wrap around: first entry -> last entry.
+                sel = if sel == 0 {
+                    filtered.len().saturating_sub(1)
+                } else {
+                    sel - 1
+                };
             }
             Ok(Key::ArrowDown) => {
-                if sel + 1 < filtered.len() {
-                    sel += 1;
-                }
+                // Wrap around: last entry -> first entry.
+                sel = if sel + 1 < filtered.len() { sel + 1 } else { 0 };
             }
             Ok(Key::Backspace) => {
                 search.pop();
@@ -116,14 +171,62 @@ fn fuzzy_with_default(prompt: &str, items: &[String], default: usize) -> Option<
     }
 }
 
-pub fn config_menu(settings: &mut Settings) {
-    let mut lang = match load_language(&settings.language) {
-        Ok(l) => l,
-        Err(e) => {
-            eprintln!("{e}");
-            return;
+/// Line input with Esc = cancel (returns `None`). Dialoguer's Input
+/// does not treat Esc as cancel, so numeric prompts outside this
+/// helper could not be abandoned back to the previous menu.
+fn ask_line(prompt: &str, initial: &str) -> Option<String> {
+    let term = Term::stderr();
+    let mut text = initial.to_string();
+    let mut cursor = text.chars().count();
+    loop {
+        let _ = term.clear_screen();
+        let _ = term.write_line(&format!("{prompt}: {text}"));
+        let after = text.chars().count() - cursor;
+        if after > 0 {
+            let _ = term.move_cursor_left(after);
         }
-    };
+        match term.read_key() {
+            Ok(Key::Enter) => return Some(text),
+            Ok(Key::Escape) | Ok(Key::Char('\x03')) => return None,
+            Ok(Key::Backspace) => {
+                if cursor > 0 {
+                    let idx = text
+                        .char_indices()
+                        .nth(cursor - 1)
+                        .map(|(i, _)| i)
+                        .unwrap_or(text.len());
+                    text.remove(idx);
+                    cursor -= 1;
+                }
+            }
+            Ok(Key::ArrowLeft) => cursor = cursor.saturating_sub(1),
+            Ok(Key::ArrowRight) => {
+                cursor = (cursor + 1).min(text.chars().count());
+            }
+            Ok(Key::Char(c)) if !c.is_control() => {
+                let idx = text
+                    .char_indices()
+                    .nth(cursor)
+                    .map(|(i, _)| i)
+                    .unwrap_or(text.len());
+                text.insert(idx, c);
+                cursor += 1;
+            }
+            Ok(_) => {}
+            Err(_) => return None,
+        }
+    }
+}
+
+pub fn config_menu(settings: &mut Settings) {
+    let mut lang =
+        match crate::language::load_language_with_style(&settings.language, &settings.icon_style) {
+            Ok(l) => l,
+            Err(e) => {
+                eprintln!("{e}");
+                return;
+            }
+        };
     loop {
         let items: Vec<String> = [
             "menu.language",
@@ -141,7 +244,7 @@ pub fn config_menu(settings: &mut Settings) {
             "menu.exit",
         ]
         .iter()
-        .map(|k| lang.get(k))
+        .map(|k| crate::utils::apply_icon_style(&lang.get(k), &settings.icon_style))
         .collect();
         let Some(choice) = select(&lang.get("menu.settings"), &items, 0) else {
             break;
@@ -159,7 +262,10 @@ pub fn config_menu(settings: &mut Settings) {
                 {
                     settings.language = avail[i].0.clone();
                     save_settings(settings, None);
-                    if let Ok(l) = load_language(&settings.language) {
+                    if let Ok(l) = crate::language::load_language_with_style(
+                        &settings.language,
+                        &settings.icon_style,
+                    ) {
                         println!("{}", l.get("messages.language_updated"));
                         lang = l;
                     }
@@ -171,8 +277,19 @@ pub fn config_menu(settings: &mut Settings) {
                     lang.get("menu.location_ip"),
                     lang.get("menu.location_coords"),
                     lang.get("menu.back"),
-                ];
-                match select(&lang.get("menu.region"), &rows, 0) {
+                ]
+                .iter()
+                .map(|r| crate::utils::apply_icon_style(r, &settings.icon_style))
+                .collect::<Vec<_>>();
+                match select(
+                    &format!(
+                        "{} · {}",
+                        lang.get("menu.region"),
+                        current_location_label(settings)
+                    ),
+                    &rows,
+                    0,
+                ) {
                     Some(0) => {
                         if select_region(settings, &lang) {
                             break;
@@ -199,8 +316,19 @@ pub fn config_menu(settings: &mut Settings) {
                         lang.get("menu.timezone_auto"),
                         lang.get("menu.timezone_manual"),
                         lang.get("menu.back"),
-                    ];
-                    match select(&lang.get("menu.timezone"), &sub, 0) {
+                    ]
+                    .iter()
+                    .map(|r| crate::utils::apply_icon_style(r, &settings.icon_style))
+                    .collect::<Vec<_>>();
+                    match select(
+                        &format!(
+                            "{} · {}",
+                            lang.get("menu.timezone"),
+                            settings.region.timezone
+                        ),
+                        &sub,
+                        0,
+                    ) {
                         Some(0) => {
                             println!("{}", lang.get("messages.resolving_timezone"));
                             match resolve_timezone_api(settings.region.lat, settings.region.lon) {
@@ -237,25 +365,33 @@ pub fn config_menu(settings: &mut Settings) {
                 }
             }
             3 => {
-                let items: Vec<String> = METHODS.iter().map(|(n, _)| n.to_string()).collect();
-                let cur = items
+                // Display names come from the language file; the stored
+                // values stay the METHODS keys (settings compatibility).
+                let items: Vec<String> = METHODS
                     .iter()
-                    .position(|m| *m == settings.method)
+                    .map(|(n, _)| lang.get(&format!("methods.{}", n.to_lowercase())))
+                    .collect();
+                let cur = METHODS
+                    .iter()
+                    .position(|(n, _)| *n == settings.method)
                     .unwrap_or(0);
                 if let Some(i) = select(&lang.get("messages.select_method"), &items, cur) {
-                    settings.method = items[i].clone();
+                    settings.method = METHODS[i].0.to_string();
                     save_settings(settings, None);
                     println!("{}", lang.get("messages.method_updated"));
                 }
             }
             4 => {
-                let items: Vec<String> = MADHABS.iter().map(|(n, _)| n.to_string()).collect();
-                let cur = items
+                let items: Vec<String> = MADHABS
                     .iter()
-                    .position(|m| *m == settings.madhab)
+                    .map(|(n, _)| lang.get(&format!("madhabs.{}", n.to_lowercase())))
+                    .collect();
+                let cur = MADHABS
+                    .iter()
+                    .position(|(n, _)| *n == settings.madhab)
                     .unwrap_or(0);
                 if let Some(i) = select(&lang.get("menu.madhab"), &items, cur) {
-                    settings.madhab = items[i].clone();
+                    settings.madhab = MADHABS[i].0.to_string();
                     save_settings(settings, None);
                 }
             }
@@ -306,18 +442,17 @@ pub fn config_menu(settings: &mut Settings) {
                             let prompt = format!(
                                 "{} {}",
                                 lang.get(&format!("prayers.{key}")),
-                                lang.get("messages.enter_value")
+                                mid_sentence(&lang.get("messages.enter_value"), &settings.language)
                             );
-                            if let Ok(v) = dialoguer::Input::<i64>::new()
-                                .with_prompt(prompt)
-                                .with_initial_text(adj_value(settings, key).to_string())
-                                .interact_text()
+                            if let Some(raw) =
+                                ask_line(&prompt, &adj_value(settings, key).to_string())
                             {
-                                if (-180..=180).contains(&v) {
-                                    set_adj(settings, key, v);
-                                    save_settings(settings, None);
-                                } else {
-                                    println!("{}", lang.get("messages.invalid_value"));
+                                match raw.trim().parse::<i64>() {
+                                    Ok(v) if (-180..=180).contains(&v) => {
+                                        set_adj(settings, key, v);
+                                        save_settings(settings, None);
+                                    }
+                                    _ => println!("{}", lang.get("messages.invalid_value")),
                                 }
                             }
                         }
@@ -341,58 +476,58 @@ pub fn config_menu(settings: &mut Settings) {
                     ];
                     match select(&lang.get("menu.custom_angles"), &rows, 0) {
                         Some(0) => {
-                            if let Ok(v) = dialoguer::Input::<f64>::new()
-                                .with_prompt(lang.get("messages.enter_value"))
-                                .with_initial_text(settings.fajr_angle.to_string())
-                                .interact_text()
-                            {
-                                if (0.0..=90.0).contains(&v) {
-                                    settings.fajr_angle = v;
-                                    save_settings(settings, None);
-                                } else {
-                                    println!("{}", lang.get("messages.invalid_value"));
+                            if let Some(raw) = ask_line(
+                                &lang.get("messages.enter_value"),
+                                &settings.fajr_angle.to_string(),
+                            ) {
+                                match raw.trim().parse::<f64>() {
+                                    Ok(v) if (0.0..=90.0).contains(&v) => {
+                                        settings.fajr_angle = v;
+                                        save_settings(settings, None);
+                                    }
+                                    _ => println!("{}", lang.get("messages.invalid_value")),
                                 }
                             }
                         }
                         Some(1) => {
-                            if let Ok(v) = dialoguer::Input::<f64>::new()
-                                .with_prompt(lang.get("messages.enter_value"))
-                                .with_initial_text(settings.isha_angle.to_string())
-                                .interact_text()
-                            {
-                                if (0.0..=90.0).contains(&v) {
-                                    settings.isha_angle = v;
-                                    save_settings(settings, None);
-                                } else {
-                                    println!("{}", lang.get("messages.invalid_value"));
+                            if let Some(raw) = ask_line(
+                                &lang.get("messages.enter_value"),
+                                &settings.isha_angle.to_string(),
+                            ) {
+                                match raw.trim().parse::<f64>() {
+                                    Ok(v) if (0.0..=90.0).contains(&v) => {
+                                        settings.isha_angle = v;
+                                        save_settings(settings, None);
+                                    }
+                                    _ => println!("{}", lang.get("messages.invalid_value")),
                                 }
                             }
                         }
                         Some(2) => {
-                            if let Ok(v) = dialoguer::Input::<f64>::new()
-                                .with_prompt(lang.get("messages.enter_value"))
-                                .with_initial_text(settings.maghrib_angle.to_string())
-                                .interact_text()
-                            {
-                                if (0.0..=90.0).contains(&v) {
-                                    settings.maghrib_angle = v;
-                                    save_settings(settings, None);
-                                } else {
-                                    println!("{}", lang.get("messages.invalid_value"));
+                            if let Some(raw) = ask_line(
+                                &lang.get("messages.enter_value"),
+                                &settings.maghrib_angle.to_string(),
+                            ) {
+                                match raw.trim().parse::<f64>() {
+                                    Ok(v) if (0.0..=90.0).contains(&v) => {
+                                        settings.maghrib_angle = v;
+                                        save_settings(settings, None);
+                                    }
+                                    _ => println!("{}", lang.get("messages.invalid_value")),
                                 }
                             }
                         }
                         Some(3) => {
-                            if let Ok(v) = dialoguer::Input::<i64>::new()
-                                .with_prompt(lang.get("messages.enter_isha_interval"))
-                                .with_initial_text(settings.isha_interval.to_string())
-                                .interact_text()
-                            {
-                                if (0..=240).contains(&v) {
-                                    settings.isha_interval = v;
-                                    save_settings(settings, None);
-                                } else {
-                                    println!("{}", lang.get("messages.invalid_value"));
+                            if let Some(raw) = ask_line(
+                                &lang.get("messages.enter_isha_interval"),
+                                &settings.isha_interval.to_string(),
+                            ) {
+                                match raw.trim().parse::<i64>() {
+                                    Ok(v) if (0..=240).contains(&v) => {
+                                        settings.isha_interval = v;
+                                        save_settings(settings, None);
+                                    }
+                                    _ => println!("{}", lang.get("messages.invalid_value")),
                                 }
                             }
                         }
@@ -419,7 +554,10 @@ pub fn config_menu(settings: &mut Settings) {
                         lang.get("menu.calendar"),
                         lang.get("menu.date_format"),
                         lang.get("menu.back"),
-                    ];
+                    ]
+                    .iter()
+                    .map(|r| crate::utils::apply_icon_style(r, &settings.icon_style))
+                    .collect::<Vec<_>>();
                     match select(&lang.get("menu.date_calendar"), &rows, 0) {
                         Some(0) => {
                             // Label each calendar with today's date rendered in it.
@@ -626,19 +764,19 @@ fn select_location_ip(settings: &mut Settings, lang: &LangData) -> bool {
 }
 
 fn select_location_manually(settings: &mut Settings, lang: &LangData) -> bool {
-    let lat: f64 = match dialoguer::Input::<f64>::new()
-        .with_prompt(lang.get("messages.enter_latitude"))
-        .interact_text()
-    {
-        Ok(v) => v,
-        Err(_) => return false,
+    let Some(lat_text) = ask_line(&lang.get("messages.enter_latitude"), "") else {
+        return false;
     };
-    let lon: f64 = match dialoguer::Input::<f64>::new()
-        .with_prompt(lang.get("messages.enter_longitude"))
-        .interact_text()
-    {
-        Ok(v) => v,
-        Err(_) => return false,
+    let Ok(lat) = lat_text.trim().parse::<f64>() else {
+        println!("{}", lang.get("messages.invalid_coordinates"));
+        return false;
+    };
+    let Some(lon_text) = ask_line(&lang.get("messages.enter_longitude"), "") else {
+        return false;
+    };
+    let Ok(lon) = lon_text.trim().parse::<f64>() else {
+        println!("{}", lang.get("messages.invalid_coordinates"));
+        return false;
     };
     if !(-90.0..=90.0).contains(&lat) || !(-180.0..=180.0).contains(&lon) {
         println!("{}", lang.get("messages.invalid_coordinates"));
@@ -1008,13 +1146,13 @@ pub enum OutputFormat {
 fn prayer_emoji(prayer: salah::prelude::Prayer) -> &'static str {
     use salah::prelude::Prayer::*;
     match prayer {
-        Fajr | FajrTomorrow => "🌙",
-        Sunrise => "🌅",
+        Fajr | FajrTomorrow => "🌙️",
+        Sunrise => "🌅️",
         Dhuhr => "☀️",
         Asr => "⛅️",
-        Maghrib => "🌇",
-        Isha => "🌃",
-        Qiyam => "🌌",
+        Maghrib => "🌇️",
+        Isha => "🌃️",
+        Qiyam => "🌌️",
     }
 }
 
@@ -1120,7 +1258,10 @@ pub fn render_next_prayer(settings: &Settings, lang: &LangData, format: OutputFo
     )
     .unwrap();
     if let Some((cp, name, at)) = &current {
-        let arrow = active_style().apply_to("◀").to_string();
+        let arrow = match active_style(settings) {
+            Some(style) => style.apply_to("◀").to_string(),
+            None => "◀".to_string(),
+        };
         writeln!(
             out,
             "{} {}{} : {} {}",
@@ -1190,10 +1331,10 @@ pub fn render_prayer_times(settings: &Settings, lang: &LangData, color: bool) ->
         .map(|(name, _)| unicode_width::UnicodeWidthStr::width(name.as_str()))
         .max()
         .unwrap_or(0);
-    writeln!(out, "📍 {}", settings.region.district).unwrap();
+    writeln!(out, "📍️ {}", settings.region.district).unwrap();
     writeln!(
         out,
-        "📅 {} {}",
+        "📅️ {} {}",
         fmt_date(settings, now.date_naive()),
         fmt_time(settings, &now)
     )
@@ -1208,12 +1349,11 @@ pub fn render_prayer_times(settings: &Settings, lang: &LangData, color: bool) ->
     let mut marked = false;
     for (i, (name, local)) in rows.iter().enumerate() {
         let pad = " ".repeat(width - unicode_width::UnicodeWidthStr::width(name.as_str()));
-        let style = active_style();
+        let style = active_style(settings);
         let marker = if Some(i) == current {
-            if color {
-                format!(" {}", style.apply_to("◀"))
-            } else {
-                " ◀".to_string()
+            match (color, &style) {
+                (true, Some(s)) => format!(" {}", s.apply_to("◀")),
+                _ => " ◀".to_string(),
             }
         } else {
             String::new()
@@ -1230,8 +1370,11 @@ pub fn render_prayer_times(settings: &Settings, lang: &LangData, color: bool) ->
             marked = true;
         } else {
             let line = format!(" {name}{pad} : {}{marker}", fmt_time(settings, local));
-            if color && Some(i) == current {
-                writeln!(out, "{}", style.apply_to(line)).unwrap();
+            if color
+                && Some(i) == current
+                && let Some(s) = style
+            {
+                writeln!(out, "{}", s.apply_to(line)).unwrap();
             } else {
                 writeln!(out, "{line}").unwrap();
             }
@@ -1520,5 +1663,25 @@ mod format_tests {
         let v: serde_json::Value = serde_json::from_str(&text).unwrap();
         assert!(v["next"]["time"].as_str().is_some());
         assert!(v["next"]["remaining_seconds"].as_i64().is_some());
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::mid_sentence;
+
+    #[test]
+    fn turkish_case_folding() {
+        // İ (dotted capital I) -> i, I (dotless capital I) -> ı.
+        assert_eq!(mid_sentence("İleri değer", "tr"), "ileri değer");
+        assert_eq!(mid_sentence("Iğdır değer", "tr"), "ığdır değer");
+    }
+
+    #[test]
+    fn mid_sentence_rules() {
+        assert_eq!(mid_sentence("Enter value", "en"), "enter value");
+        // German nouns stay capitalized mid-sentence.
+        assert_eq!(mid_sentence("Wert eingeben", "de"), "Wert eingeben");
+        assert_eq!(mid_sentence("", "tr"), "");
     }
 }
