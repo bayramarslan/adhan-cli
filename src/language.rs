@@ -3,17 +3,25 @@ use serde_json::Value;
 
 static LANG_DIR: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/locales");
 
-pub struct LangData(pub Value);
+pub struct LangData {
+    value: Value,
+    icon_style: String,
+}
 impl LangData {
     pub fn get(&self, path: &str) -> String {
-        let mut cur = &self.0;
+        let mut cur = &self.value;
         for p in path.split('.') {
             match cur.get(p) {
                 Some(v) => cur = v,
                 None => return format!("{{{path}}}"),
             }
         }
-        cur.as_str().unwrap_or("").to_string()
+        let raw = cur.as_str().unwrap_or("").to_string();
+        if self.icon_style == "emoji" {
+            raw
+        } else {
+            crate::utils::apply_icon_style(&raw, &self.icon_style)
+        }
     }
     pub fn fmt(&self, path: &str, args: &[&str]) -> String {
         let mut s = self.get(path);
@@ -69,14 +77,22 @@ pub fn load_calendar(code: &str) -> Option<CalendarNames> {
     })
 }
 
+#[allow(dead_code)] // used by tests
 pub fn load_language(code: &str) -> Result<LangData, String> {
+    load_language_with_style(code, "emoji")
+}
+
+pub fn load_language_with_style(code: &str, icon_style: &str) -> Result<LangData, String> {
     let file = format!("{code}.json");
     let f = LANG_DIR
         .get_file(&file)
         .ok_or_else(|| format!("Language file not found: lang/{file}"))?;
     let v: Value = serde_json::from_slice(f.contents())
         .map_err(|e| format!("Invalid JSON file: lang/{file}: {e}"))?;
-    Ok(LangData(v))
+    Ok(LangData {
+        value: v,
+        icon_style: icon_style.to_string(),
+    })
 }
 
 pub fn get_available_languages() -> Vec<(String, String)> {
@@ -127,6 +143,21 @@ mod tests {
         "menu.timezone_manual",
         "menu.method",
         "menu.madhab",
+        "madhabs.shafi",
+        "madhabs.hanafi",
+        "methods.muslim_world_league",
+        "methods.egyptian",
+        "methods.karachi",
+        "methods.umm_al_qura",
+        "methods.dubai",
+        "methods.moon_sighting_committee",
+        "methods.north_america",
+        "methods.kuwait",
+        "methods.qatar",
+        "methods.singapore",
+        "methods.tehran",
+        "methods.turkey",
+        "methods.other",
         "menu.prayers",
         "menu.fmt_short",
         "menu.fmt_unpadded",
@@ -188,6 +219,15 @@ mod tests {
         "time.minutes_left",
         "time.hours_left",
         "time.hours_minutes_left",
+        "messages.update_available",
+        "messages.update_now",
+        "messages.update_later",
+        "messages.update_skip",
+        "messages.update_done",
+        "messages.update_failed",
+        "messages.update_up_to_date",
+        "messages.update_no_tool",
+        "messages.update_check_failed",
     ];
 
     #[test]
