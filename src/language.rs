@@ -165,6 +165,7 @@ mod tests {
         "menu.fmt_long_abbrev",
         "menu.fmt_iso",
         "menu.round_up",
+        "menu.round_preset",
         "menu.round_nearest",
         "menu.hl_twilight",
         "menu.hl_seventh",

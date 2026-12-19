@@ -28,6 +28,7 @@
     "hl_seventh": "Séptimo de la noche",
     "hl_twilight": "Ángulo crepuscular",
     "round_nearest": "Más cercano",
+    "round_preset": "Predeterminado (método)",
     "round_up": "Hacia arriba",
     "fmt_short": "Corto",
     "fmt_unpadded": "Sin ceros",

@@ -28,6 +28,7 @@
     "hl_seventh": "Седьмая часть ночи",
     "hl_twilight": "Сумеречный угол",
     "round_nearest": "Ближайшее",
+    "round_preset": "По умолчанию (метод)",
     "round_up": "Вверх",
     "fmt_short": "Короткий",
     "fmt_unpadded": "Без нулей",

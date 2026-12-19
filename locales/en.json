@@ -28,6 +28,7 @@
     "hl_seventh": "Seventh of the Night",
     "hl_twilight": "Twilight Angle",
     "round_nearest": "Nearest",
+    "round_preset": "Preset (method default)",
     "round_up": "Up",
     "fmt_short": "Short",
     "fmt_unpadded": "Unpadded",
