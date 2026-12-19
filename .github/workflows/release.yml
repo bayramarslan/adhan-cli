@@ -9,7 +9,6 @@ on:
       tag:
         description: 'Existing release tag to (re)build assets for'
         required: true
-        default: 'v1.2.0'
 
 permissions:
   contents: write
@@ -49,16 +48,32 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
-      - name: Build
-        run: cargo build --release --target ${{ matrix.target }}
-      - name: Stage asset
+      - name: Verify tag matches Cargo.toml version
         shell: bash
         run: |
           TAG="${{ inputs.tag || github.ref_name }}"
           VERSION="${TAG#v}"
+          CARGO_VERSION="$(sed -n 's/^version = "\([^"]*\)".*/\1/p' Cargo.toml | head -n1)"
+          if [ "$CARGO_VERSION" != "$VERSION" ]; then
+            echo "::error::Tag $TAG does not match Cargo.toml version $CARGO_VERSION — refusing to build a mislabeled release."
+            exit 1
+          fi
+      - name: Build
+        run: cargo build --release --target ${{ matrix.target }}
+      - name: Stage asset and verify binary version
+        shell: bash
+        run: |
+          TAG="${{ inputs.tag || github.ref_name }}"
+          VERSION="${TAG#v}"
+          BIN="target/${{ matrix.target }}/release/${{ matrix.binary }}"
+          REPORTED="$("$BIN" --version | awk '{print $NF}')"
+          if [ "$REPORTED" != "$VERSION" ]; then
+            echo "::error::Built binary reports version $REPORTED, expected $VERSION — refusing to upload a mislabeled asset."
+            exit 1
+          fi
           mkdir -p dist
           ASSET="adhan-cli-${VERSION}-${{ matrix.asset }}"
-          cp "target/${{ matrix.target }}/release/${{ matrix.binary }}" "dist/$ASSET"
+          cp "$BIN" "dist/$ASSET"
           echo "ASSET=$ASSET" >> "$GITHUB_ENV"
           echo "TAG=$TAG" >> "$GITHUB_ENV"
       - uses: softprops/action-gh-release@v2
