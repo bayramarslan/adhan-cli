@@ -33,7 +33,7 @@ pub const HIGH_LATITUDE_RULES: &[(&str, HighLatitudeRule)] = &[
 
 /// Reachable rounding values: salah does not export its `Rounding`
 /// type, so Up is borrowed from the Singapore preset (which uses it).
-pub const ROUNDING_NAMES: &[&str] = &["nearest", "up"];
+pub const ROUNDING_NAMES: &[&str] = &["preset", "nearest", "up"];
 
 pub const ALL_PRAYER_KEYS: &[&str] = &[
     "fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha", "qiyam",
@@ -117,6 +117,8 @@ fn parameters_for(settings: &Settings) -> Result<Parameters, String> {
             )
         })?;
     match settings.rounding.as_str() {
+        // Keep whatever the method preset (or OTHER) built.
+        "preset" => {}
         "nearest" => params.rounding = Method::Turkey.parameters().rounding,
         "up" => params.rounding = Method::Singapore.parameters().rounding,
         other => return Err(format!("Unknown rounding: {other}")),
@@ -138,12 +140,29 @@ pub fn compute(settings: &Settings, date: NaiveDate) -> Result<DayTimes, String>
         .calculate()
         .map_err(|e| e.to_string())?;
     let tracked = tracked_keys(settings);
+    // salah stores maghrib_angle but never applies it (Maghrib is
+    // taken straight from sunset), so for the custom OTHER method
+    // apply an approximate delay here: the sun's vertical speed is
+    // ~15°/h scaled by cos(latitude), i.e. ~4/cos(lat) min per degree.
+    let maghrib_delay = if settings.method == "OTHER" && settings.maghrib_angle > 0.0 {
+        let minutes = settings.maghrib_angle * 4.0 / settings.region.lat.to_radians().cos();
+        chrono::Duration::minutes(minutes.round() as i64)
+    } else {
+        chrono::Duration::zero()
+    };
     Ok(DayTimes(
         DAY_PRAYERS
             .iter()
             .copied()
             .filter(|prayer| tracked.contains(&prayer_key_of(*prayer)))
-            .map(|prayer| (prayer, pt.time(prayer)))
+            .map(|prayer| {
+                let t = pt.time(prayer);
+                if prayer == Prayer::Maghrib {
+                    (prayer, t + maghrib_delay)
+                } else {
+                    (prayer, t)
+                }
+            })
             .collect(),
     ))
 }
@@ -192,6 +211,178 @@ mod params_tests {
         adjusted.adjustments.fajr = 5;
         let shifted = compute(&adjusted, date).unwrap();
         assert_eq!(shifted.0[0].1 - base.0[0].1, chrono::Duration::minutes(5));
+    }
+
+    fn time_of(day: &DayTimes, prayer: Prayer) -> DateTime<Utc> {
+        day.0
+            .iter()
+            .find(|(p, _)| *p == prayer)
+            .map(|(_, t)| *t)
+            .unwrap()
+    }
+
+    #[test]
+    fn each_adjustment_shifts_only_its_prayer() {
+        let date = NaiveDate::from_ymd_opt(2026, 12, 15).unwrap();
+        let base = compute(&Settings::default(), date).unwrap();
+        let mut adjusted = Settings::default();
+        adjusted.adjustments.fajr = -3;
+        adjusted.adjustments.sunrise = 2;
+        adjusted.adjustments.dhuhr = 4;
+        adjusted.adjustments.asr = -7;
+        adjusted.adjustments.maghrib = 6;
+        adjusted.adjustments.isha = -1;
+        let shifted = compute(&adjusted, date).unwrap();
+        for (prayer, delta) in [
+            (Prayer::Fajr, -3),
+            (Prayer::Sunrise, 2),
+            (Prayer::Dhuhr, 4),
+            (Prayer::Asr, -7),
+            (Prayer::Maghrib, 6),
+            (Prayer::Isha, -1),
+        ] {
+            assert_eq!(
+                time_of(&shifted, prayer) - time_of(&base, prayer),
+                chrono::Duration::minutes(delta),
+                "{prayer:?}"
+            );
+        }
+    }
+
+    fn other_settings() -> Settings {
+        Settings {
+            method: "OTHER".into(),
+            ..Settings::default()
+        }
+    }
+
+    #[test]
+    fn fajr_angle_shifts_only_fajr() {
+        let date = NaiveDate::from_ymd_opt(2026, 12, 15).unwrap();
+        let mut wide = other_settings();
+        wide.fajr_angle = 18.0;
+        let mut narrow = other_settings();
+        narrow.fajr_angle = 15.0;
+        let wide_day = compute(&wide, date).unwrap();
+        let narrow_day = compute(&narrow, date).unwrap();
+        // Smaller depression angle -> sun reaches it later -> Fajr later.
+        let delta = time_of(&narrow_day, Prayer::Fajr) - time_of(&wide_day, Prayer::Fajr);
+        assert!(
+            delta >= chrono::Duration::minutes(5),
+            "fajr delta {delta:?}"
+        );
+        for prayer in [
+            Prayer::Sunrise,
+            Prayer::Dhuhr,
+            Prayer::Asr,
+            Prayer::Maghrib,
+            Prayer::Isha,
+        ] {
+            assert_eq!(
+                time_of(&narrow_day, prayer),
+                time_of(&wide_day, prayer),
+                "{prayer:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn isha_angle_shifts_only_isha() {
+        let date = NaiveDate::from_ymd_opt(2026, 12, 15).unwrap();
+        let mut wide = other_settings();
+        wide.isha_angle = 17.0;
+        let mut narrow = other_settings();
+        narrow.isha_angle = 15.0;
+        let wide_day = compute(&wide, date).unwrap();
+        let narrow_day = compute(&narrow, date).unwrap();
+        // Smaller depression angle -> Isha earlier.
+        let delta = time_of(&wide_day, Prayer::Isha) - time_of(&narrow_day, Prayer::Isha);
+        assert!(
+            delta >= chrono::Duration::minutes(5),
+            "isha delta {delta:?}"
+        );
+        for prayer in [
+            Prayer::Fajr,
+            Prayer::Sunrise,
+            Prayer::Dhuhr,
+            Prayer::Asr,
+            Prayer::Maghrib,
+        ] {
+            assert_eq!(
+                time_of(&narrow_day, prayer),
+                time_of(&wide_day, prayer),
+                "{prayer:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn maghrib_angle_delays_maghrib_approximately() {
+        // salah ignores maghrib_angle; compute() applies an
+        // approximate sunset delay (see there). 5° at Istanbul's
+        // latitude is roughly 26 minutes.
+        let date = NaiveDate::from_ymd_opt(2026, 12, 15).unwrap();
+        let plain = compute(&other_settings(), date).unwrap();
+        let mut angled = other_settings();
+        angled.maghrib_angle = 5.0;
+        let shifted = compute(&angled, date).unwrap();
+        let delta = time_of(&shifted, Prayer::Maghrib) - time_of(&plain, Prayer::Maghrib);
+        assert!(
+            delta >= chrono::Duration::minutes(20) && delta <= chrono::Duration::minutes(32),
+            "maghrib delta {delta:?}"
+        );
+        for prayer in [
+            Prayer::Fajr,
+            Prayer::Sunrise,
+            Prayer::Dhuhr,
+            Prayer::Asr,
+            Prayer::Isha,
+        ] {
+            assert_eq!(
+                time_of(&shifted, prayer),
+                time_of(&plain, prayer),
+                "{prayer:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn isha_interval_is_relative_to_maghrib() {
+        let date = NaiveDate::from_ymd_opt(2026, 12, 15).unwrap();
+        let mut interval = other_settings();
+        interval.isha_interval = 90;
+        let by_interval = compute(&interval, date).unwrap();
+        let gap = time_of(&by_interval, Prayer::Isha) - time_of(&by_interval, Prayer::Maghrib);
+        assert!(
+            (gap - chrono::Duration::minutes(90)).abs() <= chrono::Duration::minutes(1),
+            "isha-maghrib gap {gap:?}"
+        );
+        // And it must differ from the purely angle-based Isha.
+        let by_angle = compute(&other_settings(), date).unwrap();
+        assert_ne!(
+            time_of(&by_interval, Prayer::Isha),
+            time_of(&by_angle, Prayer::Isha)
+        );
+    }
+
+    #[test]
+    fn preset_rounding_keeps_method_rounding() {
+        // Singapore's preset rounds up; "preset" must keep that, an
+        // explicit "nearest" overrides it.
+        let mut s = Settings {
+            method: "SINGAPORE".into(),
+            rounding: "preset".into(),
+            ..Settings::default()
+        };
+        assert_eq!(
+            parameters_for(&s).unwrap().rounding,
+            Method::Singapore.parameters().rounding
+        );
+        s.rounding = "nearest".into();
+        assert_eq!(
+            parameters_for(&s).unwrap().rounding,
+            Method::Turkey.parameters().rounding
+        );
     }
 
     #[test]

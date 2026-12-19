@@ -177,6 +177,24 @@ mod tests {
         assert!(!kayenta.is_confident());
     }
     #[test]
+    fn icon_style_none_and_nerd() {
+        // none: emoji + following space removed, countdown keeps "·".
+        assert_eq!(
+            apply_icon_style("⏳️ Saat   : 15:19", "none"),
+            "Saat   : 15:19"
+        );
+        assert_eq!(
+            apply_icon_style("Akşam  : 17:44 ⏰️ 2 sa sonra", "none"),
+            "Akşam  : 17:44 · 2 sa sonra"
+        );
+        // nerd: emoji replaced by glyph + two spaces (emoji are
+        // two cells wide; this keeps text columns aligned).
+        assert_eq!(apply_icon_style("🌐️ Dil", "nerd"), "\u{f0ac}  Dil");
+        // emoji (default) and unknown styles pass through unchanged.
+        assert_eq!(apply_icon_style("🌐️ Dil", "emoji"), "🌐️ Dil");
+        assert_eq!(apply_icon_style("🌐️ Dil", "mono"), "🌐️ Dil");
+    }
+    #[test]
     fn turkish_fold() {
         assert_eq!(fold_tr("\u{130}stanbul"), "istanbul");
         assert_eq!(fold_tr("I\u{11f}d\u{131}r"), "igdir");
@@ -489,9 +507,16 @@ pub fn apply_icon_style(text: &str, style: &str) -> String {
         "nerd" => {
             let mut out = text.to_string();
             for (emoji, glyph) in NERD_ICONS {
-                let replacement = format!("{glyph} ");
-                out = out.replace(&format!("{emoji}\u{fe0f}"), &replacement);
-                out = out.replace(emoji, &replacement);
+                // Emoji occupy two terminal cells; Nerd Font glyphs
+                // one. Keep two spaces where the emoji had its
+                // trailing space so text columns stay aligned
+                // across icon styles.
+                let wide = format!("{glyph}  ");
+                let plain = format!("{glyph} ");
+                out = out.replace(&format!("{emoji}\u{fe0f} "), &wide);
+                out = out.replace(&format!("{emoji} "), &wide);
+                out = out.replace(&format!("{emoji}\u{fe0f}"), &plain);
+                out = out.replace(emoji, &plain);
             }
             out
         }

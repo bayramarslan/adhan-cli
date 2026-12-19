@@ -13,8 +13,15 @@ use console::{Key, Term};
 use dialoguer::{Select, theme::ColorfulTheme};
 use serde_json::Value;
 
+#[allow(clippy::field_reassign_with_default)]
 fn theme() -> ColorfulTheme {
-    ColorfulTheme::default()
+    let mut theme = ColorfulTheme::default();
+    // Our prompts are headings/information, not questions: drop
+    // dialoguer's default "?" prompt prefix. A single space keeps
+    // the heading aligned with the item text column ("❯ item" /
+    // "  item"), since dialoguer adds its own separator space.
+    theme.prompt_prefix = console::Style::new().apply_to(" ".to_string());
+    theme
 }
 
 /// (stored value, menu label) pairs for the Date/Calendar submenu.
@@ -120,7 +127,7 @@ fn fuzzy_with_default(prompt: &str, items: &[String], default: usize) -> Option<
         }
 
         let _ = term.clear_screen();
-        let _ = term.write_line(&format!("? {prompt} {search}_"));
+        let _ = term.write_line(&format!("  {prompt} {search}_"));
         let rows = (term.size().0 as usize).saturating_sub(2).clamp(3, 15);
         // Keep the selected entry visible in the window.
         let start = if sel >= rows { sel + 1 - rows } else { 0 };
@@ -171,16 +178,56 @@ fn fuzzy_with_default(prompt: &str, items: &[String], default: usize) -> Option<
     }
 }
 
-/// Line input with Esc = cancel (returns `None`). Dialoguer's Input
-/// does not treat Esc as cancel, so numeric prompts outside this
-/// helper could not be abandoned back to the previous menu.
-fn ask_line(prompt: &str, initial: &str) -> Option<String> {
+#[derive(Clone, Copy, PartialEq)]
+enum NumericKind {
+    Int,
+    Float,
+}
+
+impl NumericKind {
+    fn allows(&self, c: char, at_start: bool) -> bool {
+        match self {
+            NumericKind::Int => c.is_ascii_digit() || (c == '-' && at_start),
+            NumericKind::Float => {
+                c.is_ascii_digit()
+                    || c == '.'
+                    || c == ','
+                    || c == 'e'
+                    || c == 'E'
+                    || (c == '-' && at_start)
+            }
+        }
+    }
+}
+
+/// Numeric line input with Esc = cancel (returns `None`). Dialoguer's
+/// Input does not treat Esc as cancel, so numeric prompts outside
+/// this helper could not be abandoned back to the previous menu.
+/// Only numeric characters are accepted. A zero initial value starts
+/// empty (0 means "no offset", and typing over a prefilled 0 would
+/// produce odd inputs like `05` or `0-5`).
+fn ask_line(prompt: &str, initial: &str, kind: NumericKind) -> Option<String> {
     let term = Term::stderr();
-    let mut text = initial.to_string();
+    let is_zero = !initial.is_empty()
+        && initial
+            .chars()
+            .all(|c| c.is_ascii_digit() || c == '.' || c == '-')
+        && initial.chars().any(|c| c.is_ascii_digit())
+        && initial
+            .trim_start_matches('-')
+            .chars()
+            .all(|c| c == '0' || c == '.');
+    let mut text = if is_zero {
+        String::new()
+    } else {
+        initial.to_string()
+    };
     let mut cursor = text.chars().count();
     loop {
         let _ = term.clear_screen();
-        let _ = term.write_line(&format!("{prompt}: {text}"));
+        // No newline: the cursor must stay right after the input on
+        // the prompt line, not on the line below it.
+        let _ = term.write_str(&format!("{prompt}: {text}"));
         let after = text.chars().count() - cursor;
         if after > 0 {
             let _ = term.move_cursor_left(after);
@@ -203,7 +250,7 @@ fn ask_line(prompt: &str, initial: &str) -> Option<String> {
             Ok(Key::ArrowRight) => {
                 cursor = (cursor + 1).min(text.chars().count());
             }
-            Ok(Key::Char(c)) if !c.is_control() => {
+            Ok(Key::Char(c)) if !c.is_control() && kind.allows(c, cursor == 0) => {
                 let idx = text
                     .char_indices()
                     .nth(cursor)
@@ -369,7 +416,22 @@ pub fn config_menu(settings: &mut Settings) {
                 // values stay the METHODS keys (settings compatibility).
                 let items: Vec<String> = METHODS
                     .iter()
-                    .map(|(n, _)| lang.get(&format!("methods.{}", n.to_lowercase())))
+                    .map(|(n, _)| {
+                        let label = lang.get(&format!("methods.{}", n.to_lowercase()));
+                        // OTHER has no preset: show the custom values it
+                        // currently uses (Fajr/Isha/Maghrib angles, interval).
+                        if *n == "OTHER" {
+                            format!(
+                                "{label} ({:.1}°/{:.1}°/{:.1}°, {} dk)",
+                                settings.fajr_angle,
+                                settings.isha_angle,
+                                settings.maghrib_angle,
+                                settings.isha_interval
+                            )
+                        } else {
+                            label
+                        }
+                    })
                     .collect();
                 let cur = METHODS
                     .iter()
@@ -411,7 +473,11 @@ pub fn config_menu(settings: &mut Settings) {
                 }
             }
             6 => {
-                let labels = [lang.get("menu.round_nearest"), lang.get("menu.round_up")];
+                let labels = [
+                    lang.get("menu.round_preset"),
+                    lang.get("menu.round_nearest"),
+                    lang.get("menu.round_up"),
+                ];
                 let cur = ROUNDING_NAMES
                     .iter()
                     .position(|v| **v == settings.rounding)
@@ -444,11 +510,19 @@ pub fn config_menu(settings: &mut Settings) {
                                 lang.get(&format!("prayers.{key}")),
                                 mid_sentence(&lang.get("messages.enter_value"), &settings.language)
                             );
-                            if let Some(raw) =
-                                ask_line(&prompt, &adj_value(settings, key).to_string())
-                            {
-                                match raw.trim().parse::<i64>() {
-                                    Ok(v) if (-180..=180).contains(&v) => {
+                            if let Some(raw) = ask_line(
+                                &prompt,
+                                &adj_value(settings, key).to_string(),
+                                NumericKind::Int,
+                            ) {
+                                // Empty input (zero values start empty) resets to 0.
+                                let parsed = if raw.trim().is_empty() {
+                                    Ok(0)
+                                } else {
+                                    raw.trim().parse::<i64>()
+                                };
+                                match parsed {
+                                    Ok(v) if (-120..=120).contains(&v) => {
                                         set_adj(settings, key, v);
                                         save_settings(settings, None);
                                     }
@@ -464,14 +538,18 @@ pub fn config_menu(settings: &mut Settings) {
                 // Custom angles/interval for the Other method.
                 loop {
                     let rows = [
-                        format!("{}: {:.1}", lang.get("prayers.fajr"), settings.fajr_angle),
-                        format!("{}: {:.1}", lang.get("prayers.isha"), settings.isha_angle),
+                        format!("{}: {:.1}°", lang.get("prayers.fajr"), settings.fajr_angle),
+                        format!("{}: {:.1}°", lang.get("prayers.isha"), settings.isha_angle),
                         format!(
-                            "{}: {:.1}",
+                            "{}: {:.1}°",
                             lang.get("prayers.maghrib"),
                             settings.maghrib_angle
                         ),
-                        format!("{}: {}", lang.get("prayers.isha"), settings.isha_interval),
+                        format!(
+                            "{}: {} dk",
+                            lang.get("prayers.isha"),
+                            settings.isha_interval
+                        ),
                         lang.get("menu.back"),
                     ];
                     match select(&lang.get("menu.custom_angles"), &rows, 0) {
@@ -479,9 +557,10 @@ pub fn config_menu(settings: &mut Settings) {
                             if let Some(raw) = ask_line(
                                 &lang.get("messages.enter_value"),
                                 &settings.fajr_angle.to_string(),
+                                NumericKind::Float,
                             ) {
-                                match raw.trim().parse::<f64>() {
-                                    Ok(v) if (0.0..=90.0).contains(&v) => {
+                                match raw.trim().replace(',', ".").parse::<f64>() {
+                                    Ok(v) if (0.0..=25.0).contains(&v) => {
                                         settings.fajr_angle = v;
                                         save_settings(settings, None);
                                     }
@@ -493,9 +572,10 @@ pub fn config_menu(settings: &mut Settings) {
                             if let Some(raw) = ask_line(
                                 &lang.get("messages.enter_value"),
                                 &settings.isha_angle.to_string(),
+                                NumericKind::Float,
                             ) {
-                                match raw.trim().parse::<f64>() {
-                                    Ok(v) if (0.0..=90.0).contains(&v) => {
+                                match raw.trim().replace(',', ".").parse::<f64>() {
+                                    Ok(v) if (0.0..=25.0).contains(&v) => {
                                         settings.isha_angle = v;
                                         save_settings(settings, None);
                                     }
@@ -507,9 +587,10 @@ pub fn config_menu(settings: &mut Settings) {
                             if let Some(raw) = ask_line(
                                 &lang.get("messages.enter_value"),
                                 &settings.maghrib_angle.to_string(),
+                                NumericKind::Float,
                             ) {
-                                match raw.trim().parse::<f64>() {
-                                    Ok(v) if (0.0..=90.0).contains(&v) => {
+                                match raw.trim().replace(',', ".").parse::<f64>() {
+                                    Ok(v) if (0.0..=10.0).contains(&v) => {
                                         settings.maghrib_angle = v;
                                         save_settings(settings, None);
                                     }
@@ -521,9 +602,10 @@ pub fn config_menu(settings: &mut Settings) {
                             if let Some(raw) = ask_line(
                                 &lang.get("messages.enter_isha_interval"),
                                 &settings.isha_interval.to_string(),
+                                NumericKind::Int,
                             ) {
                                 match raw.trim().parse::<i64>() {
-                                    Ok(v) if (0..=240).contains(&v) => {
+                                    Ok(v) if (0..=180).contains(&v) => {
                                         settings.isha_interval = v;
                                         save_settings(settings, None);
                                     }
@@ -764,17 +846,22 @@ fn select_location_ip(settings: &mut Settings, lang: &LangData) -> bool {
 }
 
 fn select_location_manually(settings: &mut Settings, lang: &LangData) -> bool {
-    let Some(lat_text) = ask_line(&lang.get("messages.enter_latitude"), "") else {
+    let Some(lat_text) = ask_line(&lang.get("messages.enter_latitude"), "", NumericKind::Float)
+    else {
         return false;
     };
-    let Ok(lat) = lat_text.trim().parse::<f64>() else {
+    let Ok(lat) = lat_text.trim().replace(',', ".").parse::<f64>() else {
         println!("{}", lang.get("messages.invalid_coordinates"));
         return false;
     };
-    let Some(lon_text) = ask_line(&lang.get("messages.enter_longitude"), "") else {
+    let Some(lon_text) = ask_line(
+        &lang.get("messages.enter_longitude"),
+        "",
+        NumericKind::Float,
+    ) else {
         return false;
     };
-    let Ok(lon) = lon_text.trim().parse::<f64>() else {
+    let Ok(lon) = lon_text.trim().replace(',', ".").parse::<f64>() else {
         println!("{}", lang.get("messages.invalid_coordinates"));
         return false;
     };
@@ -1668,7 +1755,22 @@ mod format_tests {
 
 #[cfg(test)]
 mod tests {
-    use super::mid_sentence;
+    use super::{NumericKind, mid_sentence};
+
+    #[test]
+    fn numeric_input_filtering() {
+        assert!(NumericKind::Int.allows('5', false));
+        assert!(NumericKind::Int.allows('-', true));
+        assert!(!NumericKind::Int.allows('-', false));
+        assert!(!NumericKind::Int.allows('a', true));
+        assert!(!NumericKind::Int.allows('.', true));
+        assert!(NumericKind::Float.allows('.', false));
+        assert!(NumericKind::Float.allows(',', false));
+        assert!(NumericKind::Float.allows('e', false));
+        assert!(NumericKind::Float.allows('-', true));
+        assert!(!NumericKind::Float.allows('-', false));
+        assert!(!NumericKind::Float.allows('x', false));
+    }
 
     #[test]
     fn turkish_case_folding() {

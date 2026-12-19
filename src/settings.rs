@@ -47,7 +47,7 @@ fn default_high_latitude_rule() -> String {
     "middle_of_the_night".into()
 }
 fn default_rounding() -> String {
-    "nearest".into()
+    "preset".into()
 }
 fn default_shafaq() -> String {
     "general".into()
@@ -321,7 +321,7 @@ pub fn validate(s: &Settings) -> Result<(), String> {
     {
         return Err("Invalid high latitude rule".into());
     }
-    if !["nearest", "up", "none"].contains(&s.rounding.as_str()) {
+    if !["preset", "nearest", "up"].contains(&s.rounding.as_str()) {
         return Err("Invalid rounding".into());
     }
     if !["general", "ahmer", "abyad"].contains(&s.shafaq.as_str()) {
@@ -337,14 +337,17 @@ pub fn validate(s: &Settings) -> Result<(), String> {
         adj.isha,
     ]
     .iter()
-    .any(|v| !(-180..=180).contains(v))
+    .any(|v| !(-120..=120).contains(v))
     {
         return Err("Invalid prayer adjustment".into());
     }
-    if !(0.0..=90.0).contains(&s.fajr_angle)
-        || !(0.0..=90.0).contains(&s.isha_angle)
-        || !(0.0..=90.0).contains(&s.maghrib_angle)
-        || !(0..=240).contains(&s.isha_interval)
+    // Twilight angles beyond ~25° stop being meaningful (the sun's
+    // depression at astronomical twilight); Maghrib uses a small
+    // angle or sunset itself. Isha interval presets use <= 120 min.
+    if !(0.0..=25.0).contains(&s.fajr_angle)
+        || !(0.0..=25.0).contains(&s.isha_angle)
+        || !(0.0..=10.0).contains(&s.maghrib_angle)
+        || !(0..=180).contains(&s.isha_interval)
     {
         return Err("Invalid custom angle or interval".into());
     }
@@ -535,5 +538,30 @@ mod tests {
         let mut s = Settings::default();
         s.region.lat = 200.0;
         assert!(validate(&s).is_err());
+    }
+    #[test]
+    fn adjustment_and_angle_limits() {
+        // Boundary values are accepted.
+        let mut s = Settings::default();
+        s.adjustments.fajr = 120;
+        s.adjustments.isha = -120;
+        s.fajr_angle = 25.0;
+        s.isha_angle = 25.0;
+        s.maghrib_angle = 10.0;
+        s.isha_interval = 180;
+        assert!(validate(&s).is_ok());
+        // One step past each limit is rejected.
+        for mutate in [
+            (|s: &mut Settings| s.adjustments.fajr = 121) as fn(&mut Settings),
+            (|s: &mut Settings| s.adjustments.isha = -121),
+            (|s: &mut Settings| s.fajr_angle = 25.1),
+            (|s: &mut Settings| s.isha_angle = 25.1),
+            (|s: &mut Settings| s.maghrib_angle = 10.1),
+            (|s: &mut Settings| s.isha_interval = 181),
+        ] {
+            let mut s = Settings::default();
+            mutate(&mut s);
+            assert!(validate(&s).is_err());
+        }
     }
 }
