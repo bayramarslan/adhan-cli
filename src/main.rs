@@ -63,7 +63,7 @@ struct Args {
     /// Override high latitude rule for this run (not saved)
     #[arg(long, value_name = "RULE")]
     high_latitude_rule: Option<String>,
-    /// Override rounding (nearest/up) for this run (not saved)
+    /// Override rounding (preset/nearest/up) for this run (not saved)
     #[arg(long, value_name = "ROUNDING")]
     rounding: Option<String>,
     /// Override shafaq (general/ahmer/abyad) for this run (not saved)
@@ -147,7 +147,7 @@ struct Args {
     #[arg(long)]
     save: bool,
     /// Watch mode: re-render periodically (cannot be combined with --output/--save)
-    #[arg(long)]
+    #[arg(short = 'w', long)]
     watch: bool,
     /// Watch refresh interval in seconds (1-3600)
     #[arg(long, value_name = "SECS", default_value_t = 30, value_parser = clap::value_parser!(u64).range(1..=3600))]
@@ -508,7 +508,24 @@ fn main() {
     if args.config {
         config_menu(&mut settings);
     } else if args.watch {
-        loop {
+        // Key listener (q/Esc/Ctrl+C/Enter exits): console reads are
+        // blocking, so a thread forwards keys over a channel and the
+        // loop below waits with a timeout. Skipped when not a TTY.
+        let key_rx = if std::io::IsTerminal::is_terminal(&std::io::stderr()) {
+            let (tx, rx) = std::sync::mpsc::channel::<console::Key>();
+            std::thread::spawn(move || {
+                let term = console::Term::stderr();
+                while let Ok(key) = term.read_key() {
+                    if tx.send(key).is_err() {
+                        break;
+                    }
+                }
+            });
+            Some(rx)
+        } else {
+            None
+        };
+        'watch: loop {
             print!("\u{1b}[2J\u{1b}[H");
             for fmt in &formats {
                 let mut text = match render_for(&settings, &lang, &args, range, *fmt, true) {
@@ -525,7 +542,27 @@ fn main() {
             }
             use std::io::Write as _;
             let _ = std::io::stdout().flush();
-            std::thread::sleep(std::time::Duration::from_secs(args.watch_interval));
+            let Some(rx) = &key_rx else {
+                std::thread::sleep(std::time::Duration::from_secs(args.watch_interval));
+                continue;
+            };
+            let deadline =
+                std::time::Instant::now() + std::time::Duration::from_secs(args.watch_interval);
+            loop {
+                let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+                if remaining.is_zero() {
+                    break;
+                }
+                match rx.recv_timeout(remaining) {
+                    Ok(console::Key::Char('q'))
+                    | Ok(console::Key::Char('Q'))
+                    | Ok(console::Key::Escape)
+                    | Ok(console::Key::Char('\x03'))
+                    | Ok(console::Key::Enter) => break 'watch,
+                    Ok(_) => continue,
+                    Err(_) => break,
+                }
+            }
         }
     } else {
         let color = args.output.is_none()

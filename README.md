@@ -72,7 +72,7 @@ Options:
       --to <DATE>                  Range end date (YYYY-MM-DD, inclusive)
       --format <FORMAT>            Output format(s), comma-separated or repeated (text/json/csv/ics) [possible values: text, json, csv, ics]
       --high-latitude-rule <RULE>  Override high latitude rule for this run (not saved)
-      --rounding <ROUNDING>        Override rounding (nearest/up) for this run (not saved)
+      --rounding <ROUNDING>        Override rounding (preset/nearest/up) for this run (not saved)
       --shafaq <SHAFAQ>            Override shafaq (general/ahmer/abyad) for this run (not saved)
       --time-format <FMT>          Override time format (24h/12h) for this run (not saved)
       --calendar <CAL>             Override calendar (gregorian/hijri/hijri_tabular) for this run (not saved)
@@ -102,7 +102,7 @@ Options:
       --no-color                   Disable colored output
       --ascii                      Strip emojis/symbols from text output
       --save                       Save output to the configured output directory with an auto-generated filename
-      --watch                      Watch mode: re-render periodically (cannot be combined with --output/--save)
+  -w, --watch                  Watch mode: re-render periodically (cannot be combined with --output/--save)
       --watch-interval <SECS>      Watch refresh interval in seconds (1-3600) [default: 30]
       --output <FILE>              Save the output to a file instead of printing it
       --completion <SHELL>         Print shell completion script to stdout and exit [possible values: bash, elvish, fish, powershell, zsh]
@@ -134,8 +134,8 @@ Options:
   range (max 366 days; conflicts with `--days`).
 - `--format text|json|csv` — machine-readable output for the
   default, `--times` and `--days` views (24h times, ISO dates).
-- `--watch` — keep re-rendering the selected view every
-  `--watch-interval` seconds (default 30; Ctrl+C exits).
+- `-w/--watch` — keep re-rendering the selected view every
+  `--watch-interval` seconds (default 30; q, Esc, Enter or Ctrl+C exits).
 - `--output <FILE>` — write the output to a file
   (e.g. `~/Documents/vakitler.txt`) instead of printing it.
 - `--save` — write one file per selected format into the output
