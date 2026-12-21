@@ -110,6 +110,8 @@ fn get_json(url: &str) -> Option<serde_json::Value> {
         .get(url)
         .timeout(Duration::from_secs(5))
         .send()
+        .ok()?
+        .error_for_status()
         .ok()?;
     resp.json().ok()
 }
@@ -203,6 +205,8 @@ pub fn geocode_city(name: &str, country: Option<&str>) -> Option<(GeoLocation, O
         .query(&[("name", name)])
         .timeout(Duration::from_secs(5))
         .send()
+        .ok()?
+        .error_for_status()
         .ok()?
         .json::<serde_json::Value>()
         .ok()?;
