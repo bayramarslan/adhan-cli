@@ -14,7 +14,11 @@ use settings::{get_settings_path, load_settings};
 use std::path::PathBuf;
 
 #[derive(Parser, Debug)]
-#[command(name = "adhan-cli", about = "🕌 Adhan CLI - Prayer Times")]
+#[command(
+    name = "adhan-cli",
+    about = "🕌 Adhan CLI - Prayer Times",
+    args_override_self = true
+)]
 struct Args {
     /// Open the settings menu
     #[arg(short, long)]
@@ -81,6 +85,10 @@ struct Args {
     /// Override icon style (emoji/nerd/none) for this run (not saved)
     #[arg(long, value_name = "STYLE")]
     icon_style: Option<String>,
+    /// Leading spaces before every output line (0-40, not saved;
+    /// invalid or negative values count as 0)
+    #[arg(long, value_name = "N", value_parser = parse_indent, allow_negative_numbers = true)]
+    indent: Option<u32>,
     /// Override tracked prayers (comma-separated keys) for this run (not saved)
     #[arg(long, value_name = "LIST")]
     prayers: Option<String>,
@@ -122,6 +130,30 @@ struct Args {
     /// Check for a newer release and apply it, then exit
     #[arg(short = 'u', long)]
     update: bool,
+    /// Load a named profile (profiles/<NAME>.json) for this run
+    #[arg(
+        long,
+        visible_alias = "profile",
+        value_name = "NAME",
+        conflicts_with = "config_file"
+    )]
+    load: Option<String>,
+    /// Save the effective settings as a named profile and exit
+    #[arg(
+        long = "save-profile",
+        value_name = "NAME",
+        conflicts_with = "save_config"
+    )]
+    save_profile: Option<String>,
+    /// List named profiles and exit
+    #[arg(long = "list-profiles")]
+    list_profiles: bool,
+    /// Delete a named profile and exit
+    #[arg(long = "delete-profile", value_name = "NAME")]
+    delete_profile: Option<String>,
+    /// Make a named profile the default settings (symlink, else copy) and exit
+    #[arg(long = "set-default-profile", value_name = "NAME", conflicts_with_all = ["load", "config_file"])]
+    set_default_profile: Option<String>,
     /// Print effective settings as JSON and exit
     #[arg(long)]
     show_config: bool,
@@ -131,6 +163,9 @@ struct Args {
     /// Print the settings file path and exit
     #[arg(long)]
     config_path: bool,
+    /// Print the profiles directory path and exit
+    #[arg(long = "profiles-path")]
+    profiles_path: bool,
     /// Geocode a city name for this run, e.g. --city London --country UK
     #[arg(long, value_name = "CITY")]
     city: Option<String>,
@@ -213,6 +248,30 @@ fn render_for(
     }
 }
 
+/// `--indent` value parser: negatives and unparseable values
+/// become 0, values above 40 clamp to 40.
+fn parse_indent(v: &str) -> Result<u32, String> {
+    Ok(v.trim().parse::<i64>().map_or(0, |n| n.clamp(0, 40) as u32))
+}
+
+/// Prefix every non-empty line with `indent` spaces.
+fn apply_indent(text: &str, indent: usize) -> String {
+    if indent == 0 {
+        return text.to_string();
+    }
+    let prefix = " ".repeat(indent);
+    let mut out = String::with_capacity(text.len() + indent * 8);
+    for chunk in text.split_inclusive('\n') {
+        if chunk == "\n" {
+            out.push_str(chunk);
+        } else {
+            out.push_str(&prefix);
+            out.push_str(chunk);
+        }
+    }
+    out
+}
+
 fn ascii_filter(text: &str) -> String {
     text.chars()
         .filter(|c| {
@@ -231,8 +290,195 @@ fn extension(format: OutputFormat) -> &'static str {
     }
 }
 
+/// Completion command with concrete value lists (method/madhab/
+/// lang/timezone/profile names) instead of free text.
+fn completion_command() -> clap::Command {
+    // Attach concrete value lists so shells can complete them
+    // (method/madhab/lang/timezone names) instead of free text.
+    use clap::builder::PossibleValuesParser;
+    static LANG_CODES: std::sync::LazyLock<Vec<String>> = std::sync::LazyLock::new(|| {
+        language::get_available_languages()
+            .into_iter()
+            .map(|(code, _)| code)
+            .collect()
+    });
+    static TIMEZONES: std::sync::LazyLock<Vec<String>> = std::sync::LazyLock::new(|| {
+        chrono_tz::TZ_VARIANTS
+            .iter()
+            .map(|tz| tz.to_string())
+            .collect()
+    });
+    static PROFILES: std::sync::LazyLock<Vec<String>> =
+        std::sync::LazyLock::new(settings::list_profiles);
+    let lang_values: Vec<&'static str> = LANG_CODES.iter().map(String::as_str).collect();
+    let timezone_values: Vec<&'static str> = TIMEZONES.iter().map(String::as_str).collect();
+    let profile_values: Vec<&'static str> = PROFILES.iter().map(String::as_str).collect();
+    <Args as clap::CommandFactory>::command()
+        .mut_arg("load", |a| {
+            a.value_parser(PossibleValuesParser::new(profile_values.clone()))
+        })
+        .mut_arg("delete_profile", |a| {
+            a.value_parser(PossibleValuesParser::new(profile_values))
+        })
+        .mut_arg("method", |a| {
+            a.value_parser(PossibleValuesParser::new(
+                prayer::METHODS.iter().map(|(n, _)| *n).collect::<Vec<_>>(),
+            ))
+        })
+        .mut_arg("madhab", |a| {
+            a.value_parser(PossibleValuesParser::new(
+                prayer::MADHABS.iter().map(|(n, _)| *n).collect::<Vec<_>>(),
+            ))
+        })
+        .mut_arg("lang", |a| {
+            a.value_parser(PossibleValuesParser::new(lang_values))
+        })
+        .mut_arg("icon_style", |a| {
+            a.value_parser(PossibleValuesParser::new(["emoji", "nerd", "none"]))
+        })
+        .mut_arg("high_latitude_rule", |a| {
+            a.value_parser(PossibleValuesParser::new(
+                prayer::HIGH_LATITUDE_RULES
+                    .iter()
+                    .map(|(n, _)| *n)
+                    .collect::<Vec<_>>(),
+            ))
+        })
+        .mut_arg("rounding", |a| {
+            a.value_parser(PossibleValuesParser::new(prayer::ROUNDING_NAMES))
+        })
+        .mut_arg("shafaq", |a| {
+            a.value_parser(PossibleValuesParser::new(["general", "ahmer", "abyad"]))
+        })
+        .mut_arg("time_format", |a| {
+            a.value_parser(PossibleValuesParser::new(["24h", "12h"]))
+        })
+        .mut_arg("calendar", |a| {
+            a.value_parser(PossibleValuesParser::new([
+                "gregorian",
+                "hijri",
+                "hijri_tabular",
+            ]))
+        })
+        .mut_arg("date_format", |a| {
+            a.value_parser(PossibleValuesParser::new([
+                "short",
+                "unpadded",
+                "long",
+                "long_abbrev",
+                "iso",
+            ]))
+        })
+        .mut_arg("prayers", |a| {
+            a.value_parser(PossibleValuesParser::new(prayer::ALL_PRAYER_KEYS))
+        })
+        .mut_arg("timezone", |a| {
+            a.value_parser(PossibleValuesParser::new(timezone_values))
+        })
+}
+
+/// Regenerate the installed shell completion files (same paths as
+/// install.sh) so profile completion stays fresh after a profile
+/// is saved or deleted. Best-effort: failures are ignored.
+fn refresh_shell_completions() {
+    let shell_name = std::env::var("SHELL").unwrap_or_default();
+    let shell_base = shell_name.rsplit('/').next().unwrap_or("");
+    let home = std::env::var_os("HOME").map(std::path::PathBuf::from);
+    let Some(home) = home else { return };
+    let (shell, paths): (clap_complete::Shell, Vec<std::path::PathBuf>) = match shell_base {
+        "bash" => {
+            let base = std::env::var_os("XDG_DATA_HOME")
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| home.join(".local/share"));
+            (
+                clap_complete::Shell::Bash,
+                vec![base.join("bash-completion/completions/adhan-cli")],
+            )
+        }
+        "zsh" => {
+            let mut v = vec![home.join(".zsh/completions/_adhan-cli")];
+            let omz = home.join(".oh-my-zsh");
+            if omz.is_dir() {
+                let _ = std::fs::create_dir_all(omz.join("custom/completions"));
+                v.push(omz.join("custom/completions/_adhan-cli"));
+            }
+            (clap_complete::Shell::Zsh, v)
+        }
+        "fish" => {
+            let base = std::env::var_os("XDG_CONFIG_HOME")
+                .map(std::path::PathBuf::from)
+                .unwrap_or_else(|| home.join(".config"));
+            (
+                clap_complete::Shell::Fish,
+                vec![base.join("fish/completions/adhan-cli.fish")],
+            )
+        }
+        _ => return,
+    };
+    let _ = paths.iter().all(|path| {
+        if let Some(parent) = path.parent() {
+            let _ = std::fs::create_dir_all(parent);
+        }
+        match std::fs::File::create(path) {
+            Ok(mut file) => {
+                let mut cmd = completion_command();
+                clap_complete::generate(shell, &mut cmd, "adhan-cli", &mut file);
+                true
+            }
+            Err(_) => false,
+        }
+    });
+    if shell_base == "zsh" {
+        // Drop compinit dumps so the new completion is picked up.
+        if let Ok(entries) = std::fs::read_dir(&home) {
+            for entry in entries.flatten() {
+                let name = entry.file_name().to_string_lossy().into_owned();
+                if name.starts_with(".zcompdump") {
+                    let _ = std::fs::remove_file(entry.path());
+                }
+            }
+        }
+    }
+}
+
+/// Prepend the settings file's `default_args` tokens to the real
+/// command line (later user arguments win via `args_override_self`).
+/// The settings file is located honoring `--config-file` in the
+/// actual arguments; unreadable/missing files mean no defaults.
+fn argv_with_defaults() -> Vec<String> {
+    let args: Vec<String> = std::env::args().collect();
+    let mut config_file: Option<PathBuf> = None;
+    let mut it = args.iter().skip(1).peekable();
+    while let Some(a) = it.next() {
+        if let Some(v) = a.strip_prefix("--config-file=") {
+            config_file = Some(PathBuf::from(v));
+        } else if a == "--config-file" {
+            config_file = it.next().map(PathBuf::from);
+        }
+    }
+    let text = std::fs::read_to_string(settings::get_settings_path(config_file.as_ref()))
+        .unwrap_or_default();
+    let defaults = serde_json::from_str::<serde_json::Value>(&text)
+        .ok()
+        .and_then(|v| {
+            v.get("default_args")
+                .and_then(|d| d.as_str())
+                .map(str::to_string)
+        })
+        .unwrap_or_default();
+    let tokens: Vec<String> = defaults.split_whitespace().map(str::to_string).collect();
+    if tokens.is_empty() || args.is_empty() {
+        return args;
+    }
+    let mut out = Vec::with_capacity(args.len() + tokens.len());
+    out.push(args[0].clone());
+    out.extend(tokens);
+    out.extend(args.into_iter().skip(1));
+    out
+}
+
 fn main() {
-    let args = Args::parse();
+    let args = Args::try_parse_from(argv_with_defaults()).unwrap_or_else(|e| e.exit());
     if args.no_color {
         console::set_colors_enabled(false);
     }
@@ -246,88 +492,132 @@ fn main() {
         }
         return;
     }
+    if args.list_profiles {
+        let names = settings::list_profiles();
+        if names.is_empty() {
+            eprintln!("No profiles in {}", settings::profiles_dir().display());
+        }
+        for name in names {
+            println!("{name}");
+        }
+        return;
+    }
+    if let Some(name) = &args.delete_profile {
+        let Some(path) = settings::profile_path(name) else {
+            eprintln!("Invalid profile name: {name}");
+            std::process::exit(2);
+        };
+        match std::fs::remove_file(&path) {
+            Ok(()) => {
+                println!(
+                    "Deleted {} ({})",
+                    settings::normalize_profile_name(name).unwrap_or_else(|| name.clone()),
+                    path.display()
+                );
+                refresh_shell_completions();
+            }
+            Err(e) => {
+                eprintln!("Could not delete profile {name}: {e}");
+                std::process::exit(1);
+            }
+        }
+        return;
+    }
+    // --load resolves to profiles/<name>.json; anything else keeps
+    // the existing --config-file/env/default resolution.
+    let effective_path: Option<PathBuf> = if let Some(name) = &args.load {
+        let Some(path) = settings::profile_path(name) else {
+            eprintln!("Invalid profile name: {name}");
+            std::process::exit(2);
+        };
+        if !path.exists() {
+            eprintln!("Profile not found: {name}");
+            eprintln!(
+                "Profiles are stored in {}",
+                settings::profiles_dir().display()
+            );
+            eprintln!("Create it with --save-profile {name}");
+            let available = settings::list_profiles();
+            if !available.is_empty() {
+                eprintln!("Available: {}", available.join(", "));
+            }
+            std::process::exit(1);
+        }
+        Some(path)
+    } else {
+        args.config_file.clone()
+    };
     if args.config_path {
-        println!("{}", get_settings_path(args.config_file.as_ref()).display());
+        println!("{}", get_settings_path(effective_path.as_ref()).display());
+        return;
+    }
+    if let Some(name) = &args.set_default_profile {
+        let Some(profile) = settings::profile_path(name) else {
+            eprintln!("Invalid profile name: {name}");
+            std::process::exit(2);
+        };
+        if !profile.exists() {
+            eprintln!("Profile not found: {name}");
+            std::process::exit(1);
+        }
+        let target = get_settings_path(None);
+        let canonical_profile = std::fs::canonicalize(&profile).unwrap_or_else(|_| profile.clone());
+        let already = std::fs::read_link(&target)
+            .map(|t| {
+                let resolved = if t.is_absolute() {
+                    t
+                } else {
+                    target
+                        .parent()
+                        .map(|p| p.join(&t))
+                        .unwrap_or_else(|| t.clone())
+                };
+                std::fs::canonicalize(&resolved).unwrap_or(resolved) == canonical_profile
+            })
+            .unwrap_or(false);
+        if already {
+            println!("{name} is already the default profile");
+            return;
+        }
+        if target.exists() || target.symlink_metadata().is_ok() {
+            let backup = target.with_extension("json.bak");
+            let _ = std::fs::copy(&target, &backup);
+            let _ = std::fs::remove_file(&target);
+        }
+        #[cfg(unix)]
+        let linked = std::os::unix::fs::symlink(&canonical_profile, &target).is_ok();
+        #[cfg(not(unix))]
+        let linked = false;
+        if linked {
+            println!(
+                "Default settings now point to {}",
+                canonical_profile.display()
+            );
+        } else {
+            match std::fs::copy(&canonical_profile, &target) {
+                Ok(_) => println!(
+                    "Copied {name} to {} as the default settings",
+                    target.display()
+                ),
+                Err(e) => {
+                    eprintln!("Could not set default profile: {e}");
+                    std::process::exit(1);
+                }
+            }
+        }
+        return;
+    }
+    if args.profiles_path {
+        println!("{}", settings::profiles_dir().display());
         return;
     }
     if let Some(shell) = args.completion {
-        // Attach concrete value lists so shells can complete them
-        // (method/madhab/lang/timezone names) instead of free text.
-        use clap::builder::PossibleValuesParser;
-        static LANG_CODES: std::sync::LazyLock<Vec<String>> = std::sync::LazyLock::new(|| {
-            language::get_available_languages()
-                .into_iter()
-                .map(|(code, _)| code)
-                .collect()
-        });
-        static TIMEZONES: std::sync::LazyLock<Vec<String>> = std::sync::LazyLock::new(|| {
-            chrono_tz::TZ_VARIANTS
-                .iter()
-                .map(|tz| tz.to_string())
-                .collect()
-        });
-        let lang_values: Vec<&'static str> = LANG_CODES.iter().map(String::as_str).collect();
-        let timezone_values: Vec<&'static str> = TIMEZONES.iter().map(String::as_str).collect();
-        let mut cmd = <Args as clap::CommandFactory>::command()
-            .mut_arg("method", |a| {
-                a.value_parser(PossibleValuesParser::new(
-                    prayer::METHODS.iter().map(|(n, _)| *n).collect::<Vec<_>>(),
-                ))
-            })
-            .mut_arg("madhab", |a| {
-                a.value_parser(PossibleValuesParser::new(
-                    prayer::MADHABS.iter().map(|(n, _)| *n).collect::<Vec<_>>(),
-                ))
-            })
-            .mut_arg("lang", |a| {
-                a.value_parser(PossibleValuesParser::new(lang_values))
-            })
-            .mut_arg("icon_style", |a| {
-                a.value_parser(PossibleValuesParser::new(["emoji", "nerd", "none"]))
-            })
-            .mut_arg("high_latitude_rule", |a| {
-                a.value_parser(PossibleValuesParser::new(
-                    prayer::HIGH_LATITUDE_RULES
-                        .iter()
-                        .map(|(n, _)| *n)
-                        .collect::<Vec<_>>(),
-                ))
-            })
-            .mut_arg("rounding", |a| {
-                a.value_parser(PossibleValuesParser::new(prayer::ROUNDING_NAMES))
-            })
-            .mut_arg("shafaq", |a| {
-                a.value_parser(PossibleValuesParser::new(["general", "ahmer", "abyad"]))
-            })
-            .mut_arg("time_format", |a| {
-                a.value_parser(PossibleValuesParser::new(["24h", "12h"]))
-            })
-            .mut_arg("calendar", |a| {
-                a.value_parser(PossibleValuesParser::new([
-                    "gregorian",
-                    "hijri",
-                    "hijri_tabular",
-                ]))
-            })
-            .mut_arg("date_format", |a| {
-                a.value_parser(PossibleValuesParser::new([
-                    "short",
-                    "unpadded",
-                    "long",
-                    "long_abbrev",
-                    "iso",
-                ]))
-            })
-            .mut_arg("prayers", |a| {
-                a.value_parser(PossibleValuesParser::new(prayer::ALL_PRAYER_KEYS))
-            })
-            .mut_arg("timezone", |a| {
-                a.value_parser(PossibleValuesParser::new(timezone_values))
-            });
+        let mut cmd = completion_command();
         clap_complete::generate(shell, &mut cmd, "adhan-cli", &mut std::io::stdout());
         return;
     }
-    let mut settings = load_settings(args.config_file.as_ref());
+    let mut settings = load_settings(effective_path.as_ref());
+    settings::ensure_icons_file();
     // One-off overrides: applied in memory only, never saved.
     if let Some(lat) = args.lat {
         settings.region.lat = lat;
@@ -396,6 +686,9 @@ fn main() {
     if let Some(v) = &args.icon_style {
         settings.icon_style = v.clone();
     }
+    if let Some(v) = args.indent {
+        settings.indent = v as usize;
+    }
     if let Some(v) = &args.prayers {
         settings.prayers = v.clone();
     }
@@ -436,11 +729,23 @@ fn main() {
         eprintln!("{e}");
         std::process::exit(2);
     }
+    if let Some(name) = &args.save_profile {
+        let Some(path) = settings::profile_path(name) else {
+            eprintln!("Invalid profile name: {name}");
+            std::process::exit(2);
+        };
+        if settings::save_settings(&settings, Some(&path)) {
+            println!("Saved to {}", path.display());
+            refresh_shell_completions();
+            return;
+        }
+        std::process::exit(1);
+    }
     if args.save_config {
-        if settings::save_settings(&settings, args.config_file.as_ref()) {
+        if settings::save_settings(&settings, effective_path.as_ref()) {
             println!(
                 "Saved to {}",
-                settings::get_settings_path(args.config_file.as_ref()).display()
+                settings::get_settings_path(effective_path.as_ref()).display()
             );
             return;
         }
@@ -458,13 +763,13 @@ fn main() {
         }
     };
     if args.check_update || args.update {
-        update::run_forced(args.config_file.as_ref(), &lang, args.update);
+        update::run_forced(effective_path.as_ref(), &lang, args.update);
         return;
     }
     let plain_text_run = args.format.is_empty()
         || (args.format.len() == 1 && matches!(args.format[0], OutputFormat::Text));
     if plain_text_run && args.output.is_none() && !args.save && !args.watch && !args.qibla {
-        update::maybe_prompt(&settings, args.config_file.as_ref(), &lang);
+        update::maybe_prompt(&settings, effective_path.as_ref(), &lang);
     }
     if args.watch && (args.output.is_some() || args.save) {
         eprintln!("--watch cannot be combined with --output/--save");
@@ -534,6 +839,7 @@ fn main() {
                 };
                 if *fmt == OutputFormat::Text {
                     text = utils::apply_icon_style(&text, &settings.icon_style);
+                    text = apply_indent(&text, settings.indent);
                 }
                 if args.ascii && *fmt == OutputFormat::Text {
                     text = ascii_filter(&text);
@@ -576,6 +882,7 @@ fn main() {
                 Ok(mut text) => {
                     if *fmt == OutputFormat::Text {
                         text = utils::apply_icon_style(&text, &settings.icon_style);
+                        text = apply_indent(&text, settings.indent);
                     }
                     if args.ascii && *fmt == OutputFormat::Text {
                         text = ascii_filter(&text);
@@ -628,5 +935,20 @@ mod ascii_tests {
     #[test]
     fn ascii_filter_strips_symbols_keeps_text() {
         assert_eq!(ascii_filter("🌇 Akşam ◀ ⏰️ 17:43"), " Akşam   17:43");
+    }
+    #[test]
+    fn indent_value_parsing() {
+        assert_eq!(parse_indent("0").unwrap(), 0);
+        assert_eq!(parse_indent("4").unwrap(), 4);
+        assert_eq!(parse_indent("-1").unwrap(), 0);
+        assert_eq!(parse_indent("abc").unwrap(), 0);
+        assert_eq!(parse_indent("99").unwrap(), 40);
+        assert_eq!(parse_indent(" 3 ").unwrap(), 3);
+    }
+    #[test]
+    fn indent_prefixes_lines() {
+        assert_eq!(apply_indent("a\nb\n", 0), "a\nb\n");
+        assert_eq!(apply_indent("a\nb\n", 3), "   a\n   b\n");
+        assert_eq!(apply_indent("a\n\nb", 2), "  a\n\n  b");
     }
 }
