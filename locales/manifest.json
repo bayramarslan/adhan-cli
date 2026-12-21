@@ -1,9 +1,0 @@
-{
-  "languages": [
-    "ar", "bn", "de", "en", "es", "fa", "fr", "hi", "id", "it", "ja",
-    "ko", "ku", "ms", "nl", "pl", "pt", "ru", "sv", "tr", "ur", "zh"
-  ],
-  "count": 22,
-  "rtl": ["ar", "fa", "ku", "ur"],
-  "note": "Eski manifest guncellendi: 12 dil/yanlis rtl (bn) duzeltildi; 22 dilin tam listesi."
-}

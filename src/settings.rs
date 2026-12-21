@@ -1,6 +1,6 @@
-use serde::{Deserialize, Deserializer, Serialize};
+use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub const APP_NAME: &str = "adhan-cli";
 pub const ENV_CONFIG_PATH: &str = "ADHAN_CONFIG_PATH";
@@ -10,25 +10,9 @@ pub struct Region {
     pub country: String,
     pub city: String,
     pub district: String,
-    #[serde(deserialize_with = "de_f64_lenient")]
     pub lat: f64,
-    #[serde(deserialize_with = "de_f64_lenient")]
     pub lon: f64,
     pub timezone: String,
-}
-
-fn de_f64_lenient<'de, D: Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
-    // Accept both numeric and string coordinates.
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum Num {
-        N(f64),
-        S(String),
-    }
-    match Num::deserialize(d)? {
-        Num::N(n) => Ok(n),
-        Num::S(s) => s.parse().map_err(serde::de::Error::custom),
-    }
 }
 
 fn default_madhab() -> String {
@@ -130,6 +114,13 @@ pub struct Settings {
     /// How often to check for a newer release: off/hourly/daily/weekly/monthly.
     #[serde(default = "default_update_check")]
     pub update_check: String,
+    /// Leading spaces prefixed to every text output line (0 = none).
+    #[serde(default)]
+    pub indent: usize,
+    /// Extra CLI arguments (space-separated, e.g. "-t --indent=2")
+    /// prepended to the actual command line at startup.
+    #[serde(default)]
+    pub default_args: String,
 }
 
 /// Language from the environment locale (`LC_ALL`, `LC_MESSAGES`, `LANG`,
@@ -196,8 +187,173 @@ impl Default for Settings {
             icon_style: default_icon_style(),
             active_color: default_active_color(),
             update_check: default_update_check(),
+            indent: 0,
+            default_args: String::new(),
         }
     }
+}
+
+/// Directory holding named profiles (`<name>.json` snapshots),
+/// next to the default settings file.
+pub fn profiles_dir() -> PathBuf {
+    get_settings_path(None)
+        .parent()
+        .map(|p| p.join("profiles"))
+        .unwrap_or_else(|| PathBuf::from("profiles"))
+}
+
+/// Valid profile names: 1-32 chars of lowercase letters, digits,
+/// `-` or `_`, not starting with `-`/`_`. Returns the normalized
+/// (lowercase) name.
+pub fn normalize_profile_name(name: &str) -> Option<String> {
+    let lower = name.to_ascii_lowercase();
+    let valid = !lower.is_empty()
+        && lower.len() <= 32
+        && lower
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
+        && lower
+            .chars()
+            .next()
+            .is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit());
+    valid.then_some(lower)
+}
+
+pub fn profile_path(name: &str) -> Option<PathBuf> {
+    profile_path_in(&profiles_dir(), name)
+}
+
+pub fn profile_path_in(dir: &Path, name: &str) -> Option<PathBuf> {
+    let normalized = normalize_profile_name(name)?;
+    Some(dir.join(format!("{normalized}.json")))
+}
+
+/// Sorted names of existing profiles.
+pub fn list_profiles() -> Vec<String> {
+    list_profiles_in(&profiles_dir())
+}
+
+pub fn list_profiles_in(dir: &Path) -> Vec<String> {
+    let mut names: Vec<String> = match std::fs::read_dir(dir) {
+        Ok(entries) => entries
+            .flatten()
+            .filter_map(|e| {
+                let path = e.path();
+                if path.extension().is_some_and(|x| x == "json")
+                    && path.file_stem().and_then(|s| s.to_str()) != Some("update-state")
+                {
+                    path.file_stem()
+                        .and_then(|s| s.to_str())
+                        .and_then(normalize_profile_name)
+                } else {
+                    None
+                }
+            })
+            .collect(),
+        Err(_) => Vec::new(),
+    };
+    names.sort();
+    names.dedup();
+    names
+}
+
+/// User icon overrides file (`icons.json` next to the default
+/// settings file). Optional; missing entries fall back to the
+/// built-in emoji/Nerd Font defaults.
+pub fn icons_path() -> PathBuf {
+    get_settings_path(None)
+        .parent()
+        .map(|p| p.join("icons.json"))
+        .unwrap_or_else(|| PathBuf::from("icons.json"))
+}
+
+/// Parse `#RGB` or `#RRGGBB` (case-insensitive) into RGB components.
+pub fn parse_hex_color(s: &str) -> Option<(u8, u8, u8)> {
+    let hex = s.strip_prefix('#')?;
+    let pair = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok();
+    match hex.len() {
+        3 => {
+            let d = |i: usize| {
+                let v = u8::from_str_radix(&hex[i..i + 1], 16).ok()?;
+                Some(v * 17)
+            };
+            Some((d(0)?, d(1)?, d(2)?))
+        }
+        6 => Some((pair(0)?, pair(2)?, pair(4)?)),
+        _ => None,
+    }
+}
+
+/// Add defaults for any built-in icons missing from an existing
+/// `icons.json` document, preserving the user's existing entries
+/// (and unknown keys) untouched. Returns `None` when nothing is
+/// missing or the document is not a JSON object.
+fn fill_missing_icons(text: &str) -> Option<String> {
+    let serde_json::Value::Object(mut map) =
+        serde_json::from_str::<serde_json::Value>(text).ok()?
+    else {
+        return None;
+    };
+    let mut changed = false;
+    for icon in crate::utils::ICONS {
+        if !map.contains_key(icon.name) {
+            map.insert(
+                icon.name.to_string(),
+                serde_json::json!({
+                    "emoji": icon.emoji,
+                    "nerd": format!("{:x}", icon.nerd.chars().next().unwrap() as u32),
+                }),
+            );
+            changed = true;
+        }
+    }
+    changed.then(|| {
+        let mut s = serde_json::to_string_pretty(&serde_json::Value::Object(map)).ok()?;
+        s.push('\n');
+        Some(s)
+    })?
+}
+
+/// Create `icons.json` with the built-in defaults on first run so
+/// users can discover and edit it. Existing files keep their
+/// entries; only icons added in later versions are appended.
+pub fn ensure_icons_file() {
+    let path = icons_path();
+    if path.exists() {
+        if let Ok(text) = fs::read_to_string(&path)
+            && let Some(filled) = fill_missing_icons(&text)
+        {
+            let _ = fs::write(&path, filled);
+        }
+        return;
+    }
+    if let Some(parent) = path.parent() {
+        let _ = fs::create_dir_all(parent);
+    }
+    // Write nerd glyphs as bare hex codepoints ("f0ac"): raw
+    // Private-Use characters are invisible/untypable in editors.
+    let escape = |s: &str| -> String {
+        match s.chars().count() {
+            1 => format!("\"{:x}\"", s.chars().next().unwrap() as u32),
+            _ => serde_json::to_string(s).unwrap_or_default(),
+        }
+    };
+    let entries: Vec<(&str, &str, &str)> = crate::utils::ICONS
+        .iter()
+        .map(|icon| (icon.name, icon.emoji, icon.nerd))
+        .collect();
+    let mut text = String::from("{\n");
+    for (i, (name, emoji, glyph)) in entries.iter().enumerate() {
+        text.push_str(&format!(
+            "  {}: {{ \"emoji\": {}, \"nerd\": {} }}{}\n",
+            serde_json::to_string(name).unwrap_or_default(),
+            serde_json::to_string(emoji).unwrap_or_default(),
+            escape(glyph),
+            if i + 1 < entries.len() { "," } else { "" }
+        ));
+    }
+    text.push_str("}\n");
+    let _ = fs::write(&path, text);
 }
 
 pub fn get_settings_path(override_path: Option<&PathBuf>) -> PathBuf {
@@ -278,6 +434,9 @@ pub fn validate(s: &Settings) -> Result<(), String> {
             return Err(format!("Invalid region {k}"));
         }
     }
+    if s.indent > 40 {
+        return Err("Invalid indent".into());
+    }
     if !(-90.0..=90.0).contains(&s.region.lat) {
         return Err("Invalid latitude".into());
     }
@@ -299,10 +458,10 @@ pub fn validate(s: &Settings) -> Result<(), String> {
     if !["emoji", "nerd", "none"].contains(&s.icon_style.as_str()) {
         return Err("Invalid icon style".into());
     }
-    if ![
-        "green", "yellow", "cyan", "magenta", "red", "blue", "white", "none",
-    ]
-    .contains(&s.active_color.as_str())
+    if !matches!(
+        s.active_color.as_str(),
+        "green" | "yellow" | "cyan" | "magenta" | "red" | "blue" | "white" | "none"
+    ) && parse_hex_color(&s.active_color).is_none()
     {
         return Err("Invalid active color".into());
     }
@@ -382,14 +541,10 @@ pub fn load_settings(override_path: Option<&PathBuf>) -> Settings {
     let path = get_settings_path(override_path);
     match fs::read_to_string(&path) {
         Ok(text) => {
-            if let Ok(mut s) = serde_json::from_str::<Settings>(&text) {
-                // `mono` was removed; migrate stored values to emoji.
-                if s.icon_style == "mono" {
-                    s.icon_style = "emoji".into();
-                }
-                if validate(&s).is_ok() {
-                    return s;
-                }
+            if let Ok(s) = serde_json::from_str::<Settings>(&text)
+                && validate(&s).is_ok()
+            {
+                return s;
             }
             // Keep the user's file intact for manual repair instead of
             // silently overwriting it with defaults.
@@ -413,7 +568,21 @@ pub fn save_settings(s: &Settings, override_path: Option<&PathBuf>) -> bool {
         return false;
     }
     let data = s;
-    let path = get_settings_path(override_path);
+    let mut path = get_settings_path(override_path);
+    // The settings file may be a symlink to a profile (see
+    // --set-default-profile). Rename would replace the link itself,
+    // so write through to its target instead.
+    if path
+        .symlink_metadata()
+        .is_ok_and(|m| m.file_type().is_symlink())
+        && let Ok(target) = fs::read_link(&path)
+    {
+        path = if target.is_absolute() {
+            target
+        } else {
+            path.parent().map(|p| p.join(&target)).unwrap_or(target)
+        };
+    }
     if let Some(parent) = path.parent()
         && let Err(e) = fs::create_dir_all(parent)
     {
@@ -439,7 +608,7 @@ pub fn save_settings(s: &Settings, override_path: Option<&PathBuf>) -> bool {
 mod tests {
     use super::*;
     #[test]
-    fn roundtrip_and_string_coords() {
+    fn roundtrip() {
         let dir = std::env::temp_dir().join("adhan-cli-test");
         let path = dir.join("settings.json");
         let mut s = Settings {
@@ -450,11 +619,22 @@ mod tests {
         s.region.lon = -0.1278;
         assert!(save_settings(&s, Some(&path)));
         assert_eq!(load_settings(Some(&path)), s);
-        let text = fs::read_to_string(&path)
-            .unwrap()
-            .replace("51.5074", "\"51.5074\"");
-        fs::write(&path, text).unwrap();
-        assert_eq!(load_settings(Some(&path)).region.lat, 51.5074);
+    }
+    #[test]
+    fn fill_missing_icons_preserves_existing() {
+        // Custom values and unknown keys survive; missing icons (all
+        // but "language" here) are filled with built-in defaults.
+        let text = r#"{"language": {"emoji": "🌎", "nerd": "f0ac"}, "custom": {"emoji": "★"}}"#;
+        let filled = fill_missing_icons(text).expect("should fill");
+        let v: serde_json::Value = serde_json::from_str(&filled).unwrap();
+        assert_eq!(v["language"]["emoji"], "🌎");
+        assert_eq!(v["custom"]["emoji"], "★");
+        assert_eq!(v["marker"]["emoji"], "◀");
+        assert_eq!(v["time_format"]["nerd"], "f017");
+        // Already complete -> no rewrite; malformed -> left alone.
+        assert!(fill_missing_icons(&filled).is_none());
+        assert!(fill_missing_icons("{invalid").is_none());
+        assert!(fill_missing_icons("[]").is_none());
     }
     #[test]
     fn locale_code_parsing() {
@@ -532,6 +712,84 @@ mod tests {
             mutate(&mut s);
             assert!(validate(&s).is_err());
         }
+    }
+    #[test]
+    fn profile_name_rules() {
+        assert_eq!(normalize_profile_name("ev").as_deref(), Some("ev"));
+        assert_eq!(normalize_profile_name("Is").as_deref(), Some("is"));
+        assert_eq!(
+            normalize_profile_name("sancaktepe-2").as_deref(),
+            Some("sancaktepe-2")
+        );
+        assert_eq!(normalize_profile_name("a/b"), None);
+        assert_eq!(normalize_profile_name(".."), None);
+        assert_eq!(normalize_profile_name("-ev"), None);
+        assert_eq!(normalize_profile_name(""), None);
+        assert_eq!(normalize_profile_name(&"x".repeat(33)), None);
+        assert!(profile_path("ev").unwrap().ends_with("profiles/ev.json"));
+    }
+    #[test]
+    fn list_profiles_in_temp_dir() {
+        let dir = std::env::temp_dir().join("adhan-cli-profiles-test");
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        for f in [
+            "ev.json",
+            "is.json",
+            "update-state.json",
+            "notes.txt",
+            "Bad Name.json",
+        ] {
+            fs::write(dir.join(f), "{}").unwrap();
+        }
+        // Sorted, valid names only; update-state is not a profile.
+        assert_eq!(list_profiles_in(&dir), ["ev", "is"]);
+        assert_eq!(profile_path_in(&dir, "EV").unwrap(), dir.join("ev.json"));
+        assert_eq!(profile_path_in(&dir, "../x"), None);
+        let _ = fs::remove_dir_all(&dir);
+    }
+    #[test]
+    fn hex_color_parsing() {
+        assert_eq!(parse_hex_color("#00ff88"), Some((0, 255, 136)));
+        assert_eq!(parse_hex_color("#0F8"), Some((0, 255, 136)));
+        assert_eq!(parse_hex_color("#FFFFFF"), Some((255, 255, 255)));
+        assert_eq!(parse_hex_color("00ff88"), None);
+        assert_eq!(parse_hex_color("#00ff8"), None);
+        assert_eq!(parse_hex_color("#gggggg"), None);
+        assert_eq!(parse_hex_color("green"), None);
+        // validate() accepts hex and rejects garbage
+        let mut s = Settings {
+            active_color: "#123456".into(),
+            ..Settings::default()
+        };
+        assert!(validate(&s).is_ok());
+        s.active_color = "#12xz56".into();
+        assert!(validate(&s).is_err());
+    }
+    #[test]
+    fn default_args_missing_is_empty() {
+        assert!(Settings::default().default_args.is_empty());
+        let mut v = serde_json::to_value(Settings::default()).unwrap();
+        v.as_object_mut().unwrap().remove("default_args");
+        let s: Settings = serde_json::from_value(v).unwrap();
+        assert!(s.default_args.is_empty());
+    }
+    #[test]
+    fn indent_limit() {
+        assert!(
+            validate(&Settings {
+                indent: 40,
+                ..Settings::default()
+            })
+            .is_ok()
+        );
+        assert!(
+            validate(&Settings {
+                indent: 41,
+                ..Settings::default()
+            })
+            .is_err()
+        );
     }
     #[test]
     fn invalid_range_rejected() {

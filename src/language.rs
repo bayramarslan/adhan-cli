@@ -17,11 +17,9 @@ impl LangData {
             }
         }
         let raw = cur.as_str().unwrap_or("").to_string();
-        if self.icon_style == "emoji" {
-            raw
-        } else {
-            crate::utils::apply_icon_style(&raw, &self.icon_style)
-        }
+        // Always run through the icon mapping: the emoji style can
+        // still carry user replacements from icons.json.
+        crate::utils::apply_icon_style(&raw, &self.icon_style)
     }
     pub fn fmt(&self, path: &str, args: &[&str]) -> String {
         let mut s = self.get(path);
@@ -77,11 +75,6 @@ pub fn load_calendar(code: &str) -> Option<CalendarNames> {
     })
 }
 
-#[allow(dead_code)] // used by tests
-pub fn load_language(code: &str) -> Result<LangData, String> {
-    load_language_with_style(code, "emoji")
-}
-
 pub fn load_language_with_style(code: &str, icon_style: &str) -> Result<LangData, String> {
     let file = format!("{code}.json");
     let f = LANG_DIR
@@ -109,9 +102,6 @@ fn scan_languages() -> Vec<(String, String)> {
         let Some(stem) = name.strip_suffix(".json") else {
             continue;
         };
-        if stem == "manifest" {
-            continue;
-        }
         let contents = match e {
             include_dir::DirEntry::File(f) => f.contents(),
             _ => continue,
@@ -243,9 +233,9 @@ mod tests {
 
     #[test]
     fn all_languages_cover_required_keys() {
-        let en = load_language("en").unwrap();
+        let en = load_language_with_style("en", "emoji").unwrap();
         for (code, _) in get_available_languages() {
-            let lang = load_language(&code).unwrap();
+            let lang = load_language_with_style(&code, "emoji").unwrap();
             for key in REQUIRED_KEYS {
                 let value = lang.get(key);
                 assert!(

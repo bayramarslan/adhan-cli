@@ -42,8 +42,11 @@ fn now_unix() -> i64 {
         .unwrap_or(0)
 }
 
-fn state_path(config_file: Option<&PathBuf>) -> PathBuf {
-    let settings = crate::settings::get_settings_path(config_file);
+fn state_path(_config_file: Option<&PathBuf>) -> PathBuf {
+    // Always next to the default settings file: update state is
+    // global, and deriving it from a profile path would drop it
+    // inside the profiles directory.
+    let settings = crate::settings::get_settings_path(None);
     settings
         .parent()
         .map(|p| p.join("update-state.json"))
