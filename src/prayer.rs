@@ -5,8 +5,8 @@ use salah::prelude::*;
 
 /// (settings-file name, salah preset) pairs. salah's `Method` has no
 /// name()/Display/FromStr and enums cannot be iterated, so the menu list
-/// and the string->enum mapping both derive from this table. `Other` is
-/// excluded: 0-degree defaults for manual configuration.
+/// and the string->enum mapping both derive from this table. `OTHER`
+/// uses 0-degree defaults unless custom angles/interval are configured.
 pub const METHODS: &[(&str, Method)] = &[
     ("MUSLIM_WORLD_LEAGUE", Method::MuslimWorldLeague),
     ("EGYPTIAN", Method::Egyptian),
@@ -131,20 +131,79 @@ fn parameters_for(settings: &Settings) -> Result<Parameters, String> {
     Ok(params)
 }
 
-pub fn compute(settings: &Settings, date: NaiveDate) -> Result<DayTimes, String> {
-    let all = compute_all(settings, date)?;
+pub fn filter_tracked(all: &DayTimes, settings: &Settings) -> DayTimes {
     let tracked = tracked_keys(settings);
-    Ok(DayTimes(
+    DayTimes(
         all.0
-            .into_iter()
+            .iter()
+            .copied()
             .filter(|(prayer, _)| tracked.contains(&prayer_key_of(*prayer)))
             .collect(),
-    ))
+    )
+}
+
+pub fn compute(settings: &Settings, date: NaiveDate) -> Result<DayTimes, String> {
+    let all = compute_all(settings, date)?;
+    Ok(filter_tracked(&all, settings))
+}
+
+/// Approximate Maghrib sunset delay for the custom `OTHER` method.
+/// salah stores `maghrib_angle` without applying it; ~4/cos(lat) min
+/// per degree, clamped near the poles so extreme latitudes stay bounded.
+fn maghrib_delay_for(method: &str, maghrib_angle: f64, lat: f64) -> chrono::Duration {
+    if method == "OTHER" && maghrib_angle > 0.0 {
+        let cos_lat = lat.to_radians().cos().abs().max(0.05);
+        let minutes = (maghrib_angle * 4.0 / cos_lat).clamp(0.0, 180.0);
+        chrono::Duration::minutes(minutes.round() as i64)
+    } else {
+        chrono::Duration::zero()
+    }
+}
+
+/// Guard against upstream `salah` panicking inside `SolarTime::new`
+/// (`solar.rs:154`) when the sun never rises or sets (polar day/night
+/// or exact poles). Release builds use `panic = "abort"`, so check
+/// mathematically before invoking `salah`.
+fn check_polar_bounds(lat: f64, date: NaiveDate) -> Result<(), String> {
+    use chrono::Datelike;
+    if !lat.is_finite() || lat.abs() >= 89.5 {
+        return Err(format!(
+            "Prayer times cannot be calculated at latitude {lat}° (polar region)"
+        ));
+    }
+    if lat.abs() < 65.0 {
+        return Ok(());
+    }
+    let lat_rad = lat.to_radians();
+    // Standard sunrise/sunset solar altitude used by salah (-50 arcmin).
+    let sin_alt = (-50.0_f64 / 60.0).to_radians().sin();
+    // Check yesterday through date + 2 because PrayerTimes::new builds
+    // SolarTime for both `date` and `date + 1` (each reading ±1 day).
+    // Keep a small safety margin around Meeus solar declination so
+    // salah's sunrise/sunset/transit hour-angle math never produces NaN/None.
+    for offset in [-1i64, 0, 1, 2] {
+        let d = date + chrono::Duration::days(offset);
+        let jd = d.num_days_from_ce() as f64 - 730_120.5; // days since J2000.0
+        let g = (357.529 + 0.985_600_28 * jd).to_radians();
+        let l =
+            (280.459 + 0.985_647_36 * jd + 1.915 * g.sin() + 0.020 * (2.0 * g).sin()).to_radians();
+        let eps = (23.439 - 0.000_000_36 * jd).to_radians();
+        let decl_rad = (eps.sin() * l.sin()).asin();
+        let term1 = sin_alt - (lat_rad.sin() * decl_rad.sin());
+        let term2 = lat_rad.cos() * decl_rad.cos();
+        if term2.abs() < 1e-6 || (term1 / term2).abs() >= 0.98 {
+            return Err(format!(
+                "Prayer times cannot be calculated for latitude {lat}° on {date} (polar day/night)"
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Full prayer schedule for a day, regardless of which prayers are
 /// included in the tracked-prayers setting.
 pub fn compute_all(settings: &Settings, date: NaiveDate) -> Result<DayTimes, String> {
+    check_polar_bounds(settings.region.lat, date)?;
     let coords = Coordinates::new(settings.region.lat, settings.region.lon);
     let pt = PrayerSchedule::new()
         .on(date)
@@ -152,16 +211,11 @@ pub fn compute_all(settings: &Settings, date: NaiveDate) -> Result<DayTimes, Str
         .with_configuration(parameters_for(settings)?)
         .calculate()
         .map_err(|e| e.to_string())?;
-    // salah stores maghrib_angle but never applies it (Maghrib is
-    // taken straight from sunset), so for the custom OTHER method
-    // apply an approximate delay here: the sun's vertical speed is
-    // ~15°/h scaled by cos(latitude), i.e. ~4/cos(lat) min per degree.
-    let maghrib_delay = if settings.method == "OTHER" && settings.maghrib_angle > 0.0 {
-        let minutes = settings.maghrib_angle * 4.0 / settings.region.lat.to_radians().cos();
-        chrono::Duration::minutes(minutes.round() as i64)
-    } else {
-        chrono::Duration::zero()
-    };
+    let maghrib_delay = maghrib_delay_for(
+        &settings.method,
+        settings.maghrib_angle,
+        settings.region.lat,
+    );
     Ok(DayTimes(
         DAY_PRAYERS
             .iter()
@@ -373,6 +427,59 @@ mod params_tests {
                 "{prayer:?}"
             );
         }
+    }
+
+    #[test]
+    fn maghrib_angle_polar_latitude_is_bounded() {
+        for lat in [90.0, -90.0, 89.9, -89.9] {
+            let delta = maghrib_delay_for("OTHER", 5.0, lat);
+            assert!(
+                delta >= chrono::Duration::zero() && delta <= chrono::Duration::minutes(180),
+                "lat {lat}: delta {delta:?}"
+            );
+        }
+        assert_eq!(
+            maghrib_delay_for("TURKEY", 5.0, 41.0),
+            chrono::Duration::zero()
+        );
+        assert_eq!(
+            maghrib_delay_for("OTHER", 0.0, 41.0),
+            chrono::Duration::zero()
+        );
+    }
+
+    #[test]
+    fn polar_latitudes_return_error_instead_of_panicking() {
+        let start = NaiveDate::from_ymd_opt(2026, 1, 1).unwrap();
+        for lat in [
+            64.1, 66.5, 69.6, 75.0, 80.0, 85.0, 89.9, 90.0, -66.5, -75.0, -90.0,
+        ] {
+            let mut s = Settings::default();
+            s.region.lat = lat;
+            s.region.lon = 0.0;
+            for offset in 0..365 {
+                let date = start + chrono::Duration::days(offset);
+                let res = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    compute_all(&s, date)
+                }));
+                assert!(res.is_ok(), "panicked at lat={lat}, date={date}");
+            }
+        }
+        // Reykjavik (64.1°N) must remain valid year-round.
+        let mut reykjavik = Settings::default();
+        reykjavik.region.lat = 64.1466;
+        reykjavik.region.lon = -21.9426;
+        for offset in 0..365 {
+            let date = start + chrono::Duration::days(offset);
+            assert!(
+                compute_all(&reykjavik, date).is_ok(),
+                "Reykjavik failed on {date}"
+            );
+        }
+        // Exact poles must return Err.
+        let mut pole = Settings::default();
+        pole.region.lat = 90.0;
+        assert!(compute_all(&pole, start).is_err());
     }
 
     #[test]

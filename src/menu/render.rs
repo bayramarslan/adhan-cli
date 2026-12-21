@@ -24,180 +24,14 @@ pub(super) fn set_adj(settings: &mut Settings, key: &str, value: i64) {
     }
 }
 
-fn tomorrow_next_prayer(
-    settings: &Settings,
-    now: DateTime<chrono_tz::Tz>,
-) -> Option<(salah::prelude::Prayer, DateTime<chrono_tz::Tz>)> {
-    let day = compute(settings, now.date_naive() + Duration::days(1)).ok()?;
-    day.0
-        .first()
-        .map(|(prayer, time)| (*prayer, in_tz(*time, tz_of(settings))))
-}
+mod date;
+mod table;
 
-/// Clock time per settings: `12h` -> `05:44 PM`, otherwise `17:44`.
-fn fmt_time(settings: &Settings, at: &DateTime<chrono_tz::Tz>) -> String {
-    if settings.time_format == "12h" {
-        at.format("%I:%M %p").to_string()
-    } else {
-        at.format("%H:%M").to_string()
-    }
-}
-
-/// Month/day-name language for long date formats: the UI language when
-/// hijridate supports it (en/ar/bn/tr), else the system locale when
-/// supported, else English.
-fn calendar_names(settings: &Settings) -> CalendarNames {
-    if let Some(names) = crate::language::load_calendar(&settings.language) {
-        return names;
-    }
-    for var in ["LC_ALL", "LC_MESSAGES", "LANG", "LANGUAGE"] {
-        if let Ok(value) = std::env::var(var) {
-            for part in value.split(':') {
-                let code = part
-                    .split(['_', '-', '.'])
-                    .next()
-                    .unwrap_or("")
-                    .to_ascii_lowercase();
-                if let Some(names) = crate::language::load_calendar(&code) {
-                    return names;
-                }
-            }
-        }
-    }
-    crate::language::load_calendar("en").unwrap_or_default()
-}
-
-fn pick_or<'a>(arr: &'a [String], idx: usize, fallback: &'a str) -> &'a str {
-    arr.get(idx).map(|s| s.as_str()).unwrap_or(fallback)
-}
-
-fn fmt_gregorian(settings: &Settings, date: chrono::NaiveDate, names: &CalendarNames) -> String {
-    let wd_idx = date.weekday().num_days_from_monday() as usize;
-    let weekday_full = date.format("%A").to_string();
-    let weekday = pick_or(&names.weekdays, wd_idx, &weekday_full);
-    let month_full_cow = date.format("%B").to_string();
-    let month = pick_or(
-        &names.gregorian_months,
-        (date.month() - 1) as usize,
-        &month_full_cow,
-    );
-    match settings.date_format.as_str() {
-        "long" => format!("{}, {} {} {}", weekday, date.day(), month, date.year()),
-        "long_abbrev" => {
-            let wd_abbr = pick_or(&names.weekdays_abbr, wd_idx, weekday);
-            let mon_abbr = pick_or(
-                &names.gregorian_months_abbr,
-                (date.month() - 1) as usize,
-                month,
-            );
-            format!(
-                "{}, {:02} {} {}",
-                wd_abbr,
-                date.day(),
-                mon_abbr,
-                date.year()
-            )
-        }
-        "iso" => date.format("%Y-%m-%d").to_string(),
-        "unpadded" => format!("{}/{}/{}", date.day(), date.month(), date.year()),
-        _ => date.format("%d.%m.%Y").to_string(),
-    }
-}
-
-fn epoch_date() -> chrono::NaiveDate {
-    chrono::NaiveDate::from_ymd_opt(622, 7, 19).unwrap()
-}
-
-/// Tabular (civil) Islamic date for a Gregorian date, via Julian day count.
-/// Epoch: 1 Muharram 1 AH = 19 July 622 (proleptic Gregorian).
-fn tabular_hijri(date: chrono::NaiveDate) -> (i32, u8, u8) {
-    let epoch = chrono::NaiveDate::from_ymd_opt(622, 7, 19)
-        .unwrap()
-        .num_days_from_ce();
-    let days = date.num_days_from_ce() - epoch;
-    let before_year = |y: i32| 354 * (y - 1) + (3 + 11 * y) / 30;
-    let mut y = (30 * days) / 10631 + 1;
-    while before_year(y + 1) <= days {
-        y += 1;
-    }
-    while before_year(y) > days {
-        y -= 1;
-    }
-    let leap = ((11 * y + 14) % 30) < 11;
-    let mut rem = days - before_year(y);
-    let mut m = 1u8;
-    loop {
-        let len = if m % 2 == 1 || (m == 12 && leap) {
-            30
-        } else {
-            29
-        };
-        if rem < len {
-            break;
-        }
-        rem -= len;
-        m += 1;
-    }
-    (y, m, (rem + 1) as u8)
-}
-
-fn fmt_hijri_parts(
-    settings: &Settings,
-    weekday: &str,
-    year: i32,
-    month: u8,
-    day: u8,
-    month_name: &str,
-    month_abbr: &str,
-) -> String {
-    match settings.date_format.as_str() {
-        "long" => format!("{}, {} {} {}", weekday, day, month_name, year),
-        "long_abbrev" => format!("{}, {} {} {}", weekday, day, month_abbr, year),
-        "iso" => format!("{year:04}-{month:02}-{day:02}"),
-        "unpadded" => format!("{day}/{month}/{year}"),
-        _ => format!("{day:02}.{month:02}.{year}"),
-    }
-}
-
-/// Date per settings: calendar (Gregorian / Umm al-Qura Hijri / tabular
-/// Hijri) crossed with date format (short/unpadded/long/long_abbrev/iso).
-pub(super) fn fmt_date(settings: &Settings, date: chrono::NaiveDate) -> String {
-    let names = calendar_names(settings);
-    let wd_idx = date.weekday().num_days_from_monday() as usize;
-    let weekday_fb = date.format("%A").to_string();
-    let weekday_name = pick_or(&names.weekdays, wd_idx, &weekday_fb).to_string();
-    let greg = hijridate::Gregorian::new(date.year(), date.month() as u8, date.day() as u8);
-    match settings.calendar.as_str() {
-        "hijri" => match greg {
-            Ok(g) => {
-                let h = g.to_hijri();
-                let (y, m, d) = h.datetuple();
-                let en_months = hijridate::Language::English.hijri_month_names();
-                let full = pick_or(
-                    &names.hijri_months,
-                    (m - 1) as usize,
-                    en_months[(m - 1) as usize],
-                );
-                let abbr = pick_or(&names.hijri_months_abbr, (m - 1) as usize, full);
-                fmt_hijri_parts(settings, &weekday_name, y, m, d, full, abbr)
-            }
-            Err(_) => fmt_gregorian(settings, date, &names),
-        },
-        "hijri_tabular" if date >= epoch_date() => {
-            let (y, m, d) = tabular_hijri(date);
-            let en_months = hijridate::Language::English.hijri_month_names();
-            let full = pick_or(
-                &names.hijri_months,
-                (m - 1) as usize,
-                en_months[(m - 1) as usize],
-            );
-            let abbr = pick_or(&names.hijri_months_abbr, (m - 1) as usize, full);
-            fmt_hijri_parts(settings, &weekday_name, y, m, d, full, abbr)
-        }
-        _ => fmt_gregorian(settings, date, &names),
-    }
-}
-
+pub(crate) use date::fmt_date;
+#[allow(unused_imports)]
+pub(crate) use date::tabular_hijri;
+pub(crate) use date::{fmt_time, tomorrow_next_prayer};
+pub(crate) use table::{build_table, build_table_range};
 /// Output format for --times/--days/default views.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, clap::ValueEnum)]
 pub enum OutputFormat {
@@ -226,14 +60,11 @@ pub fn render_next_prayer(settings: &Settings, lang: &LangData, format: OutputFo
     use std::fmt::Write as _;
     let tz = tz_of(settings);
     let now = now_in(settings);
-    let day = match compute(settings, now.date_naive()) {
-        Ok(d) => d,
-        Err(e) => return format!("Error calculating prayer time: {e}\n"),
-    };
     let all = match compute_all(settings, now.date_naive()) {
         Ok(d) => d,
         Err(e) => return format!("Error calculating prayer time: {e}\n"),
     };
+    let day = crate::prayer::filter_tracked(&all, settings);
     type Row = (salah::prelude::Prayer, String, DateTime<chrono_tz::Tz>);
     let current: Option<Row> =
         current_tracked(&day, &all, now.with_timezone(&Utc)).and_then(|prayer| {
@@ -389,18 +220,13 @@ pub fn render_prayer_times(settings: &Settings, lang: &LangData, color: bool) ->
     let mut out = String::new();
     let tz = tz_of(settings);
     let now = now_in(settings);
-    let day = match compute(settings, now.date_naive()) {
-        Ok(d) => d,
-        Err(e) => {
-            return format!("Error calculating prayer times: {e}\n");
-        }
-    };
     let all = match compute_all(settings, now.date_naive()) {
         Ok(d) => d,
         Err(e) => {
             return format!("Error calculating prayer times: {e}\n");
         }
     };
+    let day = crate::prayer::filter_tracked(&all, settings);
     let header = lang.get("messages.prayer_times_header");
     // Prayer names vary in length by language (e.g. Indonesian
     // "Matahari terbit"); pad to the widest name's display width so the
@@ -489,171 +315,6 @@ pub fn render_prayer_times(settings: &Settings, lang: &LangData, color: bool) ->
         .unwrap();
     }
     out
-}
-
-/// Multi-day table over an inclusive date range:
-/// `# | Fajr | Sunrise | Dhuhr | Asr | Maghrib | Isha | Date`
-/// (text headers are localized; machine formats use stable keys,
-/// 24h `HH:MM` times and ISO Gregorian dates).
-pub fn build_table_range(
-    settings: &Settings,
-    lang: &LangData,
-    start: chrono::NaiveDate,
-    end: chrono::NaiveDate,
-    format: OutputFormat,
-) -> Result<String, String> {
-    use std::fmt::Write as _;
-    let tz = tz_of(settings);
-    let count = (end - start).num_days() + 1;
-    if count <= 0 {
-        return Err("Invalid date range".to_string());
-    }
-
-    if format == OutputFormat::Ics {
-        let mut out = String::from("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//adhan-cli//EN\r\n");
-        for offset in 0..count {
-            let date = start + Duration::days(offset);
-            let day = compute(settings, date)?;
-            for (prayer, t) in &day.0 {
-                let local = in_tz(*t, tz);
-                let _ = writeln!(
-                    out,
-                    "BEGIN:VEVENT\r\nUID:adhan-cli-{}-{}@adhan-cli\r\nDTSTAMP:{}\r\nDTSTART:{}\r\nSUMMARY:{}\r\nEND:VEVENT",
-                    date.format("%Y%m%d"),
-                    prayer_key(*prayer),
-                    chrono::Utc::now().format("%Y%m%dT%H%M%SZ"),
-                    local.format("%Y%m%dT%H%M%S"),
-                    lang.get(&format!("prayers.{}", prayer_key(*prayer)))
-                );
-            }
-        }
-        out.push_str("END:VCALENDAR\r\n");
-        return Ok(out);
-    }
-
-    if format != OutputFormat::Text {
-        let mut out = String::new();
-        let tracked = crate::prayer::tracked_keys(settings);
-        let mut csv_rows: Vec<String> = Vec::new();
-        let mut json_rows: Vec<serde_json::Value> = Vec::new();
-        for offset in 0..count {
-            let date = start + Duration::days(offset);
-            let day = compute(settings, date)?;
-            let times: Vec<String> = day
-                .0
-                .iter()
-                .map(|(_, t)| in_tz(*t, tz).format("%H:%M").to_string())
-                .collect();
-            if format == OutputFormat::Csv {
-                let mut row = format!("{}", offset + 1);
-                for t in &times {
-                    row.push_str(&format!(",{t}"));
-                }
-                row.push_str(&format!(",{}", date.format("%Y-%m-%d")));
-                csv_rows.push(row);
-            } else {
-                let mut obj = serde_json::Map::new();
-                obj.insert("index".into(), serde_json::json!(offset + 1));
-                obj.insert(
-                    "date".into(),
-                    serde_json::json!(date.format("%Y-%m-%d").to_string()),
-                );
-                for ((prayer, _), t) in day.0.iter().zip(&times) {
-                    obj.insert(prayer_key(*prayer).into(), serde_json::json!(t));
-                }
-                if settings.calendar != "gregorian" {
-                    obj.insert(
-                        "hijri_date".into(),
-                        serde_json::json!(fmt_date(settings, date)),
-                    );
-                }
-                json_rows.push(serde_json::Value::Object(obj));
-            }
-        }
-        if format == OutputFormat::Csv {
-            writeln!(out, "index,{},date", tracked.join(",")).unwrap();
-            for row in &csv_rows {
-                writeln!(out, "{row}").unwrap();
-            }
-            return Ok(out);
-        }
-        return Ok(format!(
-            "{}\n",
-            serde_json::to_string_pretty(&serde_json::Value::Array(json_rows)).unwrap()
-        ));
-    }
-
-    let tracked = crate::prayer::tracked_keys(settings);
-    let mut header: Vec<String> = vec![lang.get("messages.index_label")];
-    for p in &tracked {
-        header.push(lang.get(&format!("prayers.{p}")));
-    }
-    header.push(lang.get("messages.date_label"));
-
-    let mut rows: Vec<Vec<String>> = Vec::new();
-    for offset in 0..count {
-        let date = start + Duration::days(offset);
-        let day = compute(settings, date)?;
-        let mut row = vec![format!("{}", offset + 1)];
-        for (_, t) in &day.0 {
-            row.push(fmt_time(settings, &in_tz(*t, tz)));
-        }
-        row.push(fmt_date(settings, date));
-        rows.push(row);
-    }
-
-    let cols = header.len();
-    let widths: Vec<usize> = (0..cols)
-        .map(|c| {
-            std::iter::once(header[c].as_str())
-                .chain(rows.iter().map(|r| r[c].as_str()))
-                .map(unicode_width::UnicodeWidthStr::width)
-                .max()
-                .unwrap_or(0)
-        })
-        .collect();
-    let render = |cells: &[String]| -> String {
-        cells
-            .iter()
-            .enumerate()
-            .map(|(c, cell)| {
-                format!(
-                    "{}{}",
-                    cell,
-                    " ".repeat(widths[c] - unicode_width::UnicodeWidthStr::width(cell.as_str()))
-                )
-            })
-            .collect::<Vec<_>>()
-            .join(" | ")
-    };
-    let mut out = String::new();
-    writeln!(out, "{}", render(&header)).unwrap();
-    writeln!(
-        out,
-        "{}",
-        widths
-            .iter()
-            .map(|w| "-".repeat(*w))
-            .collect::<Vec<_>>()
-            .join("-+-")
-    )
-    .unwrap();
-    for row in &rows {
-        writeln!(out, "{}", render(row)).unwrap();
-    }
-    Ok(out)
-}
-
-/// Next `days` days starting today (see `build_table_range`).
-pub fn build_table(
-    settings: &Settings,
-    lang: &LangData,
-    days: u32,
-    format: OutputFormat,
-) -> Result<String, String> {
-    let today = now_in(settings).date_naive();
-    let end = today + Duration::days(days.saturating_sub(1) as i64);
-    build_table_range(settings, lang, today, end, format)
 }
 
 #[cfg(test)]
