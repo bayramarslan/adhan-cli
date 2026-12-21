@@ -1,6 +1,22 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
+
+mod icons;
+mod paths;
+mod profiles;
+
+#[allow(unused_imports)]
+pub(crate) use icons::fill_missing_icons;
+pub use icons::{ensure_icons_file, icons_path, parse_hex_color};
+pub use paths::get_settings_path;
+#[allow(unused_imports)]
+pub(crate) use paths::{config_base, dirs_home, shellexpand_tilde};
+#[allow(unused_imports)]
+pub use profiles::{
+    list_profiles, list_profiles_in, normalize_profile_name, profile_path, profile_path_in,
+    profiles_dir,
+};
 
 pub const APP_NAME: &str = "adhan-cli";
 pub const ENV_CONFIG_PATH: &str = "ADHAN_CONFIG_PATH";
@@ -192,342 +208,9 @@ impl Default for Settings {
         }
     }
 }
+mod validate;
 
-/// Directory holding named profiles (`<name>.json` snapshots),
-/// next to the default settings file.
-pub fn profiles_dir() -> PathBuf {
-    get_settings_path(None)
-        .parent()
-        .map(|p| p.join("profiles"))
-        .unwrap_or_else(|| PathBuf::from("profiles"))
-}
-
-/// Valid profile names: 1-32 chars of lowercase letters, digits,
-/// `-` or `_`, not starting with `-`/`_`. Returns the normalized
-/// (lowercase) name.
-pub fn normalize_profile_name(name: &str) -> Option<String> {
-    let lower = name.to_ascii_lowercase();
-    let valid = !lower.is_empty()
-        && lower.len() <= 32
-        && lower
-            .chars()
-            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
-        && lower
-            .chars()
-            .next()
-            .is_some_and(|c| c.is_ascii_lowercase() || c.is_ascii_digit());
-    valid.then_some(lower)
-}
-
-pub fn profile_path(name: &str) -> Option<PathBuf> {
-    profile_path_in(&profiles_dir(), name)
-}
-
-pub fn profile_path_in(dir: &Path, name: &str) -> Option<PathBuf> {
-    let normalized = normalize_profile_name(name)?;
-    Some(dir.join(format!("{normalized}.json")))
-}
-
-/// Sorted names of existing profiles.
-pub fn list_profiles() -> Vec<String> {
-    list_profiles_in(&profiles_dir())
-}
-
-pub fn list_profiles_in(dir: &Path) -> Vec<String> {
-    let mut names: Vec<String> = match std::fs::read_dir(dir) {
-        Ok(entries) => entries
-            .flatten()
-            .filter_map(|e| {
-                let path = e.path();
-                if path.extension().is_some_and(|x| x == "json")
-                    && path.file_stem().and_then(|s| s.to_str()) != Some("update-state")
-                {
-                    path.file_stem()
-                        .and_then(|s| s.to_str())
-                        .and_then(normalize_profile_name)
-                } else {
-                    None
-                }
-            })
-            .collect(),
-        Err(_) => Vec::new(),
-    };
-    names.sort();
-    names.dedup();
-    names
-}
-
-/// User icon overrides file (`icons.json` next to the default
-/// settings file). Optional; missing entries fall back to the
-/// built-in emoji/Nerd Font defaults.
-pub fn icons_path() -> PathBuf {
-    get_settings_path(None)
-        .parent()
-        .map(|p| p.join("icons.json"))
-        .unwrap_or_else(|| PathBuf::from("icons.json"))
-}
-
-/// Parse `#RGB` or `#RRGGBB` (case-insensitive) into RGB components.
-pub fn parse_hex_color(s: &str) -> Option<(u8, u8, u8)> {
-    let hex = s.strip_prefix('#')?;
-    let pair = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).ok();
-    match hex.len() {
-        3 => {
-            let d = |i: usize| {
-                let v = u8::from_str_radix(&hex[i..i + 1], 16).ok()?;
-                Some(v * 17)
-            };
-            Some((d(0)?, d(1)?, d(2)?))
-        }
-        6 => Some((pair(0)?, pair(2)?, pair(4)?)),
-        _ => None,
-    }
-}
-
-/// Add defaults for any built-in icons missing from an existing
-/// `icons.json` document, preserving the user's existing entries
-/// (and unknown keys) untouched. Returns `None` when nothing is
-/// missing or the document is not a JSON object.
-fn fill_missing_icons(text: &str) -> Option<String> {
-    let serde_json::Value::Object(mut map) =
-        serde_json::from_str::<serde_json::Value>(text).ok()?
-    else {
-        return None;
-    };
-    let mut changed = false;
-    for icon in crate::utils::ICONS {
-        if !map.contains_key(icon.name) {
-            map.insert(
-                icon.name.to_string(),
-                serde_json::json!({
-                    "emoji": icon.emoji,
-                    "nerd": format!("{:x}", icon.nerd.chars().next().unwrap() as u32),
-                }),
-            );
-            changed = true;
-        }
-    }
-    changed.then(|| {
-        let mut s = serde_json::to_string_pretty(&serde_json::Value::Object(map)).ok()?;
-        s.push('\n');
-        Some(s)
-    })?
-}
-
-/// Create `icons.json` with the built-in defaults on first run so
-/// users can discover and edit it. Existing files keep their
-/// entries; only icons added in later versions are appended.
-pub fn ensure_icons_file() {
-    let path = icons_path();
-    if path.exists() {
-        if let Ok(text) = fs::read_to_string(&path)
-            && let Some(filled) = fill_missing_icons(&text)
-        {
-            let _ = fs::write(&path, filled);
-        }
-        return;
-    }
-    if let Some(parent) = path.parent() {
-        let _ = fs::create_dir_all(parent);
-    }
-    // Write nerd glyphs as bare hex codepoints ("f0ac"): raw
-    // Private-Use characters are invisible/untypable in editors.
-    let escape = |s: &str| -> String {
-        match s.chars().count() {
-            1 => format!("\"{:x}\"", s.chars().next().unwrap() as u32),
-            _ => serde_json::to_string(s).unwrap_or_default(),
-        }
-    };
-    let entries: Vec<(&str, &str, &str)> = crate::utils::ICONS
-        .iter()
-        .map(|icon| (icon.name, icon.emoji, icon.nerd))
-        .collect();
-    let mut text = String::from("{\n");
-    for (i, (name, emoji, glyph)) in entries.iter().enumerate() {
-        text.push_str(&format!(
-            "  {}: {{ \"emoji\": {}, \"nerd\": {} }}{}\n",
-            serde_json::to_string(name).unwrap_or_default(),
-            serde_json::to_string(emoji).unwrap_or_default(),
-            escape(glyph),
-            if i + 1 < entries.len() { "," } else { "" }
-        ));
-    }
-    text.push_str("}\n");
-    let _ = fs::write(&path, text);
-}
-
-pub fn get_settings_path(override_path: Option<&PathBuf>) -> PathBuf {
-    if let Some(p) = override_path {
-        return p.clone();
-    }
-    if let Ok(p) = std::env::var(ENV_CONFIG_PATH)
-        && !p.is_empty()
-    {
-        return PathBuf::from(shellexpand_tilde(&p));
-    }
-    let base = config_base(
-        std::env::var_os("XDG_CONFIG_HOME"),
-        std::env::var_os("APPDATA"),
-        &dirs_home(),
-        cfg!(target_os = "macos"),
-    );
-    base.join(APP_NAME).join("settings.json")
-}
-
-/// Config root: `$XDG_CONFIG_HOME`, else `%APPDATA%` (Windows), else
-/// `~/Library/Application Support` (macOS), else `$HOME/.config`.
-fn config_base(
-    xdg: Option<std::ffi::OsString>,
-    appdata: Option<std::ffi::OsString>,
-    home: &std::path::Path,
-    is_macos: bool,
-) -> PathBuf {
-    for candidate in [xdg, appdata] {
-        if let Some(value) = candidate.filter(|v| !v.is_empty()) {
-            return PathBuf::from(value);
-        }
-    }
-    if is_macos {
-        home.join("Library").join("Application Support")
-    } else {
-        home.join(".config")
-    }
-}
-
-fn dirs_home() -> PathBuf {
-    // HOME on Unix/MSYS, USERPROFILE on native Windows.
-    for var in ["HOME", "USERPROFILE"] {
-        if let Some(value) = std::env::var_os(var).filter(|v| !v.is_empty()) {
-            return PathBuf::from(value);
-        }
-    }
-    PathBuf::new()
-}
-
-fn shellexpand_tilde(p: &str) -> String {
-    // "~/..." (Unix) and "~\" (Windows), plus a bare "~".
-    let rest = p
-        .strip_prefix("~/")
-        .or_else(|| p.strip_prefix("~\\"))
-        .or_else(|| (p == "~").then_some(""));
-    match rest {
-        Some("") => dirs_home().to_string_lossy().into_owned(),
-        Some(rest) => dirs_home().join(rest).to_string_lossy().into_owned(),
-        None => p.to_string(),
-    }
-}
-
-pub fn validate(s: &Settings) -> Result<(), String> {
-    if s.language.trim().is_empty() {
-        return Err("Invalid language setting".into());
-    }
-    if s.method.trim().is_empty() {
-        return Err("Invalid calculation method".into());
-    }
-    for (k, v) in [
-        ("country", &s.region.country),
-        ("city", &s.region.city),
-        ("district", &s.region.district),
-        ("timezone", &s.region.timezone),
-    ] {
-        if v.trim().is_empty() {
-            return Err(format!("Invalid region {k}"));
-        }
-    }
-    if s.indent > 40 {
-        return Err("Invalid indent".into());
-    }
-    if !(-90.0..=90.0).contains(&s.region.lat) {
-        return Err("Invalid latitude".into());
-    }
-    if !(-180.0..=180.0).contains(&s.region.lon) {
-        return Err("Invalid longitude".into());
-    }
-    if !["SHAFI", "HANAFI"].contains(&s.madhab.as_str()) {
-        return Err("Invalid madhab".into());
-    }
-    if !["24h", "12h"].contains(&s.time_format.as_str()) {
-        return Err("Invalid time format".into());
-    }
-    if !["gregorian", "hijri", "hijri_tabular"].contains(&s.calendar.as_str()) {
-        return Err("Invalid calendar".into());
-    }
-    if !["short", "long", "unpadded", "long_abbrev", "iso"].contains(&s.date_format.as_str()) {
-        return Err("Invalid date format".into());
-    }
-    if !["emoji", "nerd", "none"].contains(&s.icon_style.as_str()) {
-        return Err("Invalid icon style".into());
-    }
-    if !matches!(
-        s.active_color.as_str(),
-        "green" | "yellow" | "cyan" | "magenta" | "red" | "blue" | "white" | "none"
-    ) && parse_hex_color(&s.active_color).is_none()
-    {
-        return Err("Invalid active color".into());
-    }
-    if !["off", "hourly", "daily", "weekly", "monthly"].contains(&s.update_check.as_str()) {
-        return Err("Invalid update check interval".into());
-    }
-    if s.region.timezone.parse::<chrono_tz::Tz>().is_err() {
-        return Err("Invalid timezone".into());
-    }
-    if ![
-        "middle_of_the_night",
-        "seventh_of_the_night",
-        "twilight_angle",
-    ]
-    .contains(&s.high_latitude_rule.as_str())
-    {
-        return Err("Invalid high latitude rule".into());
-    }
-    if !["preset", "nearest", "up"].contains(&s.rounding.as_str()) {
-        return Err("Invalid rounding".into());
-    }
-    if !["general", "ahmer", "abyad"].contains(&s.shafaq.as_str()) {
-        return Err("Invalid shafaq".into());
-    }
-    let adj = &s.adjustments;
-    if [
-        adj.fajr,
-        adj.sunrise,
-        adj.dhuhr,
-        adj.asr,
-        adj.maghrib,
-        adj.isha,
-    ]
-    .iter()
-    .any(|v| !(-120..=120).contains(v))
-    {
-        return Err("Invalid prayer adjustment".into());
-    }
-    // Twilight angles beyond ~25° stop being meaningful (the sun's
-    // depression at astronomical twilight); Maghrib uses a small
-    // angle or sunset itself. Isha interval presets use <= 120 min.
-    if !(0.0..=25.0).contains(&s.fajr_angle)
-        || !(0.0..=25.0).contains(&s.isha_angle)
-        || !(0.0..=10.0).contains(&s.maghrib_angle)
-        || !(0..=180).contains(&s.isha_interval)
-    {
-        return Err("Invalid custom angle or interval".into());
-    }
-    let known = [
-        "fajr", "sunrise", "dhuhr", "asr", "maghrib", "isha", "qiyam",
-    ];
-    let mut seen = std::collections::HashSet::new();
-    for part in s.prayers.split(',') {
-        let part = part.trim();
-        if !known.contains(&part) || !seen.insert(part.to_string()) {
-            return Err("Invalid prayers list".into());
-        }
-    }
-    if seen.is_empty() {
-        return Err("Invalid prayers list".into());
-    }
-    Ok(())
-}
-
-/// Effective --save directory: the configured `output_dir`
-/// (tilde-expanded) or `~/Documents` when unset/empty.
+pub use validate::validate;
 pub fn resolved_output_dir(s: &Settings) -> PathBuf {
     let raw = s.output_dir.trim();
     if raw.is_empty() {
@@ -609,7 +292,8 @@ mod tests {
     use super::*;
     #[test]
     fn roundtrip() {
-        let dir = std::env::temp_dir().join("adhan-cli-test");
+        let dir = std::env::temp_dir().join(format!("adhan-cli-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
         let path = dir.join("settings.json");
         let mut s = Settings {
             language: "en".into(),
@@ -619,6 +303,7 @@ mod tests {
         s.region.lon = -0.1278;
         assert!(save_settings(&s, Some(&path)));
         assert_eq!(load_settings(Some(&path)), s);
+        let _ = fs::remove_dir_all(&dir);
     }
     #[test]
     fn fill_missing_icons_preserves_existing() {
@@ -689,13 +374,16 @@ mod tests {
     }
     #[test]
     fn invalid_file_is_preserved() {
-        let dir = std::env::temp_dir().join("adhan-cli-test-preserve");
+        let dir =
+            std::env::temp_dir().join(format!("adhan-cli-test-preserve-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
         let path = dir.join("settings.json");
         fs::create_dir_all(&dir).unwrap();
         fs::write(&path, "{invalid json").unwrap();
         let loaded = load_settings(Some(&path));
         assert_eq!(loaded.language, Settings::default().language);
         assert_eq!(fs::read_to_string(&path).unwrap(), "{invalid json");
+        let _ = fs::remove_dir_all(&dir);
     }
     #[test]
     fn invalid_new_fields_rejected() {
