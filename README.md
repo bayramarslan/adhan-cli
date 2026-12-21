@@ -115,16 +115,15 @@ adhan-cli --lat 41.0 --lon 29.0 --adjust-fajr 5 --save-profile home
   directory (configurable; default `~/Documents`) with an
   auto-generated timestamped filename, and print each saved path.
 - `-q/--qibla` — print the Qibla direction in degrees.
-- `--methods`, `--show-config`, `--config-path` — list methods,
-  print effective settings, or print the settings file path.
+- `--methods`, `--config-path` — list methods or print the settings file path.
 - `--show-config` — print the effective settings as JSON
+  (exact `settings.json` content, overrides included) to stdout.
 - `--check-update`, `-u/--update` — check GitHub's latest release now
   (and apply it). Automatic checks follow the `update_check` setting
   (`off`/`hourly`/`daily`/`weekly`/`monthly`, default daily); the last
   check time, snooze and skipped version live in `update-state.json`
   next to the settings file. When a newer version is found the CLI
   asks once: update now, remind me in 7 days, or skip this version.
-  (exact `settings.json` content, overrides included) to stdout.
 - `--save-config` (alias `--write`) — write the effective
   settings (overrides included) to the config file, e.g.
   `adhan-cli --icon-style=nerd --save-config` makes it the default.
