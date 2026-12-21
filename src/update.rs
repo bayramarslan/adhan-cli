@@ -98,6 +98,23 @@ struct Latest {
     version: String,
     url: String,
     page_url: String,
+    sha256: Option<String>,
+    sha256_url: Option<String>,
+}
+
+fn parse_sha256_hex(raw: &str) -> Option<String> {
+    let token = raw
+        .trim()
+        .strip_prefix("sha256:")
+        .or_else(|| raw.trim().strip_prefix("SHA256:"))
+        .unwrap_or(raw.trim())
+        .split_whitespace()
+        .next()?;
+    if token.len() == 64 && token.chars().all(|c| c.is_ascii_hexdigit()) {
+        Some(token.to_ascii_lowercase())
+    } else {
+        None
+    }
 }
 
 fn fetch_latest() -> Option<Latest> {
@@ -120,19 +137,69 @@ fn fetch_latest() -> Option<Latest> {
         .to_string();
     let suffix = asset_suffix()?;
     let wanted = format!("adhan-cli-{version}-{suffix}");
-    let url = json
-        .get("assets")?
-        .as_array()?
+    let wanted_sha = format!("{wanted}.sha256");
+    let assets = json.get("assets")?.as_array()?;
+    let asset = assets
         .iter()
-        .find(|a| a.get("name").and_then(|n| n.as_str()) == Some(wanted.as_str()))
+        .find(|a| a.get("name").and_then(|n| n.as_str()) == Some(wanted.as_str()))?;
+    let url = asset.get("browser_download_url")?.as_str()?.to_string();
+    let sha256 = asset
+        .get("digest")
+        .and_then(|d| d.as_str())
+        .and_then(parse_sha256_hex);
+    let sha256_url = assets
+        .iter()
+        .find(|a| a.get("name").and_then(|n| n.as_str()) == Some(wanted_sha.as_str()))
         .and_then(|a| a.get("browser_download_url"))
-        .and_then(|u| u.as_str())?
-        .to_string();
+        .and_then(|u| u.as_str())
+        .map(str::to_string);
     Some(Latest {
         version,
         url,
         page_url,
+        sha256,
+        sha256_url,
     })
+}
+
+fn sha256_file_hex(path: &Path) -> Result<String, String> {
+    use sha2::{Digest, Sha256};
+    let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
+    let digest = Sha256::digest(&bytes);
+    Ok(digest.iter().map(|b| format!("{b:02x}")).collect())
+}
+
+fn expected_sha256(latest: &Latest) -> Result<String, String> {
+    if let Some(hex) = &latest.sha256 {
+        return Ok(hex.clone());
+    }
+    let Some(url) = &latest.sha256_url else {
+        return Err(format!(
+            "No SHA-256 checksum published for this release ({})",
+            latest.page_url
+        ));
+    };
+    let resp = crate::utils::http_client()
+        .get(url)
+        .header("User-Agent", "adhan-cli")
+        .timeout(Duration::from_secs(10))
+        .send()
+        .map_err(|e| e.to_string())?;
+    if !resp.status().is_success() {
+        return Err(format!("Checksum download failed: HTTP {}", resp.status()));
+    }
+    let text = resp.text().map_err(|e| e.to_string())?;
+    parse_sha256_hex(&text).ok_or_else(|| "Invalid SHA-256 checksum file".to_string())
+}
+
+fn verify_sha256(path: &Path, expected: &str) -> Result<(), String> {
+    let actual = sha256_file_hex(path)?;
+    if actual != expected {
+        return Err(format!(
+            "SHA-256 mismatch (expected {expected}, got {actual})"
+        ));
+    }
+    Ok(())
 }
 
 /// Download with wget, then curl, then the built-in HTTP client.
@@ -194,27 +261,28 @@ fn download(url: &str, dest: &Path) -> Result<(), String> {
 }
 
 fn apply_update(lang: &LangData, latest: &Latest) -> Result<(), String> {
+    let expected = expected_sha256(latest)?;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let dir = exe.parent().unwrap_or(Path::new("."));
-    let tmp = dir.join(".adhan-cli-download");
-    if let Err(e) = download(&latest.url, &tmp) {
-        let _ = std::fs::remove_file(&tmp);
+    // Download directly to a sibling temp file, verify SHA-256, and
+    // rename atomically over the running binary so a failed download,
+    // checksum mismatch, or rename cannot replace the working binary.
+    // On Windows the running .exe cannot be overwritten; rename fails
+    // and we report the manual URL.
+    let staged = dir.join(".adhan-cli-new");
+    if let Err(e) = download(&latest.url, &staged) {
+        let _ = std::fs::remove_file(&staged);
+        return Err(e);
+    }
+    if let Err(e) = verify_sha256(&staged, &expected) {
+        let _ = std::fs::remove_file(&staged);
         return Err(e);
     }
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755));
+        let _ = std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(0o755));
     }
-    // Replace via a sibling temp file so a failed copy cannot leave a
-    // truncated binary behind. On Windows the running .exe cannot be
-    // overwritten; fall back to a direct copy and report the URL.
-    let staged = dir.join(".adhan-cli-new");
-    if let Err(e) = std::fs::copy(&tmp, &staged) {
-        let _ = std::fs::remove_file(&tmp);
-        return Err(format!("{e} ({})", latest.page_url));
-    }
-    let _ = std::fs::remove_file(&tmp);
     match std::fs::rename(&staged, &exe) {
         Ok(()) => {
             println!("{}", lang.fmt("messages.update_done", &[&latest.version]));
@@ -302,7 +370,7 @@ pub fn maybe_prompt(settings: &Settings, config_file: Option<&PathBuf>, lang: &L
     };
     let interactive = std::io::stdin().is_terminal() && std::io::stdout().is_terminal();
     if !interactive {
-        let _ = refresh(settings, config_file, false);
+        // Avoid stalling piped scripts / status bars on network checks.
         return;
     }
     let state = load_state(config_file);
@@ -392,5 +460,30 @@ mod tests {
         assert_eq!(interval_secs("weekly"), Some(7 * 86400));
         assert_eq!(interval_secs("monthly"), Some(30 * 86400));
         assert_eq!(interval_secs("bogus"), Some(86400));
+    }
+
+    #[test]
+    fn parse_and_verify_sha256() {
+        let hash = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad";
+        assert_eq!(
+            parse_sha256_hex(&format!("sha256:{hash}")).as_deref(),
+            Some(hash)
+        );
+        assert_eq!(
+            parse_sha256_hex(&format!(
+                "{}  adhan-cli-linux-x86_64\n",
+                hash.to_uppercase()
+            ))
+            .as_deref(),
+            Some(hash)
+        );
+        assert_eq!(parse_sha256_hex("not-a-hash"), None);
+        assert_eq!(parse_sha256_hex(&hash[..32]), None);
+
+        let path = std::env::temp_dir().join(format!("adhan-cli-sha-test-{}", std::process::id()));
+        std::fs::write(&path, b"abc").unwrap();
+        assert!(verify_sha256(&path, hash).is_ok());
+        assert!(verify_sha256(&path, &"0".repeat(64)).is_err());
+        let _ = std::fs::remove_file(&path);
     }
 }
