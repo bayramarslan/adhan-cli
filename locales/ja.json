@@ -34,7 +34,10 @@
     "fmt_unpadded": "ゼ️ロなし",
     "fmt_long": "長️い",
     "fmt_long_abbrev": "短️縮した長い",
-    "fmt_iso": "ISO"
+    "fmt_iso": "ISO",
+    "cal_gregorian": "グレゴリオ暦",
+    "cal_hijri": "ヒジュラ暦 (ウンム・アル＝クラー)",
+    "cal_hijri_tabular": "ヒジュラ暦 (計算式)"
   },
   "prayers": {
     "fajr": "ファジュル",
@@ -87,7 +90,8 @@
     "seconds_left": "あと{}秒",
     "minutes_left": "あと{}分",
     "hours_left": "あと{}時",
-    "hours_minutes_left": "あと{}時{}分"
+    "hours_minutes_left": "あと{}時{}分",
+    "minutes_short": "分"
   },
   "methods": {
     "muslim_world_league": "ムスリム世界連盟",
@@ -102,7 +106,7 @@
     "singapore": "シンガポール",
     "tehran": "テヘラン",
     "turkey": "トルコ",
-    "other": "その他"
+    "other": "カスタム"
   },
   "madhabs": {
     "shafi": "シャーフィイー ×1",

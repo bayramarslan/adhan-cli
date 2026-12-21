@@ -34,7 +34,10 @@
     "fmt_unpadded": "Без нулей",
     "fmt_long": "Длинный",
     "fmt_long_abbrev": "Длинный сокр.",
-    "fmt_iso": "ISO"
+    "fmt_iso": "ISO",
+    "cal_gregorian": "Григорианский",
+    "cal_hijri": "Хиджра (Умм аль-Кура)",
+    "cal_hijri_tabular": "Хиджра (Табличный)"
   },
   "prayers": {
     "fajr": "Фаджр",
@@ -87,7 +90,8 @@
     "seconds_left": "через {} с",
     "minutes_left": "через {} мин",
     "hours_left": "через {} ч",
-    "hours_minutes_left": "через {} ч {} мин"
+    "hours_minutes_left": "через {} ч {} мин",
+    "minutes_short": "мин"
   },
   "methods": {
     "muslim_world_league": "Мусульманская мировая лига",
@@ -102,7 +106,7 @@
     "singapore": "Сингапур",
     "tehran": "Тегеран",
     "turkey": "Турция",
-    "other": "Другой"
+    "other": "Пользовательский"
   },
   "madhabs": {
     "shafi": "Шафии ×1",

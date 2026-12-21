@@ -34,7 +34,10 @@
     "fmt_unpadded": "Bê sifir",
     "fmt_long": "Dirêj",
     "fmt_long_abbrev": "Dirêj kurtkirî",
-    "fmt_iso": "ISO"
+    "fmt_iso": "ISO",
+    "cal_gregorian": "Zayînî",
+    "cal_hijri": "Hîcrî (Umm el-Qura)",
+    "cal_hijri_tabular": "Hîcrî (Tabloyî)"
   },
   "prayers": {
     "fajr": "Fecir",
@@ -87,7 +90,8 @@
     "seconds_left": "{} sn sonra",
     "minutes_left": "{} dq sonra",
     "hours_left": "{} saet sonra",
-    "hours_minutes_left": "{} saet {} dq sonra"
+    "hours_minutes_left": "{} saet {} dq sonra",
+    "minutes_short": "dq"
   },
   "methods": {
     "muslim_world_league": "Muslim World League",
@@ -102,7 +106,7 @@
     "singapore": "Singapore",
     "tehran": "Tehran",
     "turkey": "Turkey",
-    "other": "Yên din"
+    "other": "Taybet"
   },
   "madhabs": {
     "shafi": "Şafiî ×1",

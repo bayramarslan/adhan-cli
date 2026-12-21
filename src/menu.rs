@@ -10,6 +10,8 @@ use crate::utils::{
 };
 use chrono::{DateTime, Datelike, Duration, Utc};
 
+use std::path::PathBuf;
+
 mod location;
 mod render;
 mod settings;
@@ -17,7 +19,7 @@ mod settings;
 use console::{Key, Term};
 use dialoguer::{Select, theme::ColorfulTheme};
 use location::{select_location_ip, select_location_manually, select_region};
-pub use render::{
+pub(crate) use render::{
     OutputFormat, build_table, build_table_range, render_next_prayer, render_prayer_times,
 };
 use render::{adj_value, fmt_date, set_adj};
@@ -35,11 +37,11 @@ fn theme() -> ColorfulTheme {
     theme
 }
 
-/// (stored value, menu label) pairs for the Date/Calendar submenu.
+/// (stored value, locale key) pairs for the Date/Calendar submenu.
 const CALENDARS: &[(&str, &str)] = &[
-    ("gregorian", "Gregorian"),
-    ("hijri", "Hijri (Umm al-Qura)"),
-    ("hijri_tabular", "Hijri (Tabular)"),
+    ("gregorian", "menu.cal_gregorian"),
+    ("hijri", "menu.cal_hijri"),
+    ("hijri_tabular", "menu.cal_hijri_tabular"),
 ];
 const DATE_FORMATS: &[(&str, &str)] = &[
     ("short", "Short"),

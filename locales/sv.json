@@ -34,7 +34,10 @@
     "fmt_unpadded": "Utan nollor",
     "fmt_long": "Lång",
     "fmt_long_abbrev": "Lång förkortad",
-    "fmt_iso": "ISO"
+    "fmt_iso": "ISO",
+    "cal_gregorian": "Gregoriansk",
+    "cal_hijri": "Hijri (Umm al-Qura)",
+    "cal_hijri_tabular": "Hijri (Tabulär)"
   },
   "prayers": {
     "fajr": "Fajr",
@@ -87,7 +90,8 @@
     "seconds_left": "om {} sek",
     "minutes_left": "om {} min",
     "hours_left": "om {} tim",
-    "hours_minutes_left": "om {} tim {} min"
+    "hours_minutes_left": "om {} tim {} min",
+    "minutes_short": "min"
   },
   "methods": {
     "muslim_world_league": "Muslim World League",
@@ -102,7 +106,7 @@
     "singapore": "Singapore",
     "tehran": "Tehran",
     "turkey": "Turkey",
-    "other": "Annan"
+    "other": "Anpassad"
   },
   "madhabs": {
     "shafi": "Shafi'i ×1",

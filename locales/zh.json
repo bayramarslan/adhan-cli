@@ -34,7 +34,10 @@
     "fmt_unpadded": "无️零填充",
     "fmt_long": "长️格式",
     "fmt_long_abbrev": "缩️写长格式",
-    "fmt_iso": "ISO"
+    "fmt_iso": "ISO",
+    "cal_gregorian": "公历",
+    "cal_hijri": "伊斯兰历 (乌姆古拉)",
+    "cal_hijri_tabular": "伊斯兰历 (推算)"
   },
   "prayers": {
     "fajr": "晨礼",
@@ -87,7 +90,8 @@
     "seconds_left": "{}秒后",
     "minutes_left": "{}分后",
     "hours_left": "{}时后",
-    "hours_minutes_left": "{}时{}分后"
+    "hours_minutes_left": "{}时{}分后",
+    "minutes_short": "分"
   },
   "methods": {
     "muslim_world_league": "世界穆斯林联盟",
@@ -102,7 +106,7 @@
     "singapore": "新加坡",
     "tehran": "德黑兰",
     "turkey": "土耳其",
-    "other": "其他"
+    "other": "自定义"
   },
   "madhabs": {
     "shafi": "沙斐仪 ×1",

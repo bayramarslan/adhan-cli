@@ -34,7 +34,10 @@
     "fmt_unpadded": "0 없음",
     "fmt_long": "긴️",
     "fmt_long_abbrev": "긴️ 축약",
-    "fmt_iso": "ISO"
+    "fmt_iso": "ISO",
+    "cal_gregorian": "그레고리력",
+    "cal_hijri": "히즈라력 (움 알쿠라)",
+    "cal_hijri_tabular": "히즈라력 (표 계산)"
   },
   "prayers": {
     "fajr": "파즈르",
@@ -87,7 +90,8 @@
     "seconds_left": "{}초 후",
     "minutes_left": "{}분 후",
     "hours_left": "{}시 후",
-    "hours_minutes_left": "{}시 {}분 후"
+    "hours_minutes_left": "{}시 {}분 후",
+    "minutes_short": "분"
   },
   "methods": {
     "muslim_world_league": "이슬람 세계 연맹",
@@ -102,7 +106,7 @@
     "singapore": "싱가포르",
     "tehran": "테헤란",
     "turkey": "튀르키예",
-    "other": "기타"
+    "other": "사용자 지정"
   },
   "madhabs": {
     "shafi": "샤피이 ×1",

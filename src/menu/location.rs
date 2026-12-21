@@ -61,6 +61,7 @@ fn apply_location(
     geo: GeoLocation,
     api_timezone: Option<String>,
     api_authoritative: bool,
+    override_path: Option<&PathBuf>,
 ) {
     let old_timezone = settings.region.timezone.clone();
     let timezone = api_timezone.clone().unwrap_or_else(|| old_timezone.clone());
@@ -73,7 +74,7 @@ fn apply_location(
         lon: geo.lon,
         timezone,
     };
-    save_settings(settings, None);
+    save_settings(settings, override_path);
     println!(
         "{}",
         lang.fmt(
@@ -98,7 +99,7 @@ fn apply_location(
     };
     if let Some(zone) = override_zone {
         settings.region.timezone = zone;
-        save_settings(settings, None);
+        save_settings(settings, override_path);
         println!(
             "{}",
             lang.fmt("messages.timezone_updated", &[&settings.region.timezone])
@@ -108,10 +109,14 @@ fn apply_location(
     }
 }
 
-pub(super) fn select_location_ip(settings: &mut Settings, lang: &LangData) -> bool {
+pub(super) fn select_location_ip(
+    settings: &mut Settings,
+    lang: &LangData,
+    override_path: Option<&PathBuf>,
+) -> bool {
     match detect_ip_location() {
         Some(geo) => {
-            apply_location(settings, lang, geo, None, false);
+            apply_location(settings, lang, geo, None, false, override_path);
             true
         }
         None => {
@@ -121,7 +126,11 @@ pub(super) fn select_location_ip(settings: &mut Settings, lang: &LangData) -> bo
     }
 }
 
-pub(super) fn select_location_manually(settings: &mut Settings, lang: &LangData) -> bool {
+pub(super) fn select_location_manually(
+    settings: &mut Settings,
+    lang: &LangData,
+    override_path: Option<&PathBuf>,
+) -> bool {
     let Some(lat_text) = ask_line(&lang.get("messages.enter_latitude"), "", NumericKind::Float)
     else {
         return false;
@@ -146,11 +155,15 @@ pub(super) fn select_location_manually(settings: &mut Settings, lang: &LangData)
         return false;
     }
     let geo = reverse_geocode(lat, lon, &settings.language);
-    apply_location(settings, lang, geo, None, false);
+    apply_location(settings, lang, geo, None, false, override_path);
     true
 }
 
-pub(super) fn select_region(settings: &mut Settings, lang: &LangData) -> bool {
+pub(super) fn select_region(
+    settings: &mut Settings,
+    lang: &LangData,
+    override_path: Option<&PathBuf>,
+) -> bool {
     // Staged picker (country -> city -> district). Esc goes one stage
     // back: district -> city, city -> country, country -> main menu.
     // Fetched lists are cached so going back does not refetch them.
@@ -294,6 +307,7 @@ pub(super) fn select_region(settings: &mut Settings, lang: &LangData) -> bool {
             },
             api_tz,
             api_tz_authoritative,
+            override_path,
         );
         return true;
     }

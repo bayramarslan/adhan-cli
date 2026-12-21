@@ -1,6 +1,6 @@
 use super::*;
 
-pub fn config_menu(settings: &mut Settings) {
+pub fn config_menu(settings: &mut Settings, override_path: Option<&PathBuf>) {
     let mut lang =
         match crate::language::load_language_with_style(&settings.language, &settings.icon_style) {
             Ok(l) => l,
@@ -43,7 +43,7 @@ pub fn config_menu(settings: &mut Settings) {
                     fuzzy_with_default(&lang.get("messages.select_language"), &labels, cur)
                 {
                     settings.language = avail[i].0.clone();
-                    save_settings(settings, None);
+                    save_settings(settings, override_path);
                     if let Ok(l) = crate::language::load_language_with_style(
                         &settings.language,
                         &settings.icon_style,
@@ -73,17 +73,17 @@ pub fn config_menu(settings: &mut Settings) {
                     0,
                 ) {
                     Some(0) => {
-                        if select_region(settings, &lang) {
+                        if select_region(settings, &lang, override_path) {
                             break;
                         }
                     }
                     Some(1) => {
-                        if select_location_ip(settings, &lang) {
+                        if select_location_ip(settings, &lang, override_path) {
                             break;
                         }
                     }
                     Some(2) => {
-                        if select_location_manually(settings, &lang) {
+                        if select_location_manually(settings, &lang, override_path) {
                             break;
                         }
                     }
@@ -116,7 +116,7 @@ pub fn config_menu(settings: &mut Settings) {
                             match resolve_timezone_api(settings.region.lat, settings.region.lon) {
                                 Some(timezone) => {
                                     settings.region.timezone = timezone;
-                                    save_settings(settings, None);
+                                    save_settings(settings, override_path);
                                     println!(
                                         "{}",
                                         lang.fmt(
@@ -132,7 +132,7 @@ pub fn config_menu(settings: &mut Settings) {
                             let zones = all_timezones();
                             if let Some(i) = fuzzy(&lang.get("messages.select_timezone"), &zones) {
                                 settings.region.timezone = zones[i].clone();
-                                save_settings(settings, None);
+                                save_settings(settings, override_path);
                                 println!(
                                     "{}",
                                     lang.fmt(
@@ -157,11 +157,12 @@ pub fn config_menu(settings: &mut Settings) {
                         // currently uses (Fajr/Isha/Maghrib angles, interval).
                         if *n == "OTHER" {
                             format!(
-                                "{label} ({:.1}°/{:.1}°/{:.1}°, {} dk)",
+                                "{label} ({:.1}°/{:.1}°/{:.1}°, {} {})",
                                 settings.fajr_angle,
                                 settings.isha_angle,
                                 settings.maghrib_angle,
-                                settings.isha_interval
+                                settings.isha_interval,
+                                lang.get("time.minutes_short")
                             )
                         } else {
                             label
@@ -174,7 +175,7 @@ pub fn config_menu(settings: &mut Settings) {
                     .unwrap_or(0);
                 if let Some(i) = select(&lang.get("messages.select_method"), &items, cur) {
                     settings.method = METHODS[i].0.to_string();
-                    save_settings(settings, None);
+                    save_settings(settings, override_path);
                     println!("{}", lang.get("messages.method_updated"));
                 }
             }
@@ -189,7 +190,7 @@ pub fn config_menu(settings: &mut Settings) {
                     .unwrap_or(0);
                 if let Some(i) = select(&lang.get("menu.madhab"), &items, cur) {
                     settings.madhab = MADHABS[i].0.to_string();
-                    save_settings(settings, None);
+                    save_settings(settings, override_path);
                 }
             }
             5 => {
@@ -204,7 +205,7 @@ pub fn config_menu(settings: &mut Settings) {
                     .unwrap_or(0);
                 if let Some(i) = select(&lang.get("menu.high_latitude_rule"), &labels, cur) {
                     settings.high_latitude_rule = HIGH_LATITUDE_RULES[i].0.to_string();
-                    save_settings(settings, None);
+                    save_settings(settings, override_path);
                 }
             }
             6 => {
@@ -219,7 +220,7 @@ pub fn config_menu(settings: &mut Settings) {
                     .unwrap_or(0);
                 if let Some(i) = select(&lang.get("menu.rounding"), &labels, cur) {
                     settings.rounding = ROUNDING_NAMES[i].to_string();
-                    save_settings(settings, None);
+                    save_settings(settings, override_path);
                 }
             }
             7 => {
@@ -259,7 +260,7 @@ pub fn config_menu(settings: &mut Settings) {
                                 match parsed {
                                     Ok(v) if (-120..=120).contains(&v) => {
                                         set_adj(settings, key, v);
-                                        save_settings(settings, None);
+                                        save_settings(settings, override_path);
                                     }
                                     _ => println!("{}", lang.get("messages.invalid_value")),
                                 }
@@ -281,9 +282,10 @@ pub fn config_menu(settings: &mut Settings) {
                             settings.maghrib_angle
                         ),
                         format!(
-                            "{}: {} dk",
+                            "{}: {} {}",
                             lang.get("prayers.isha"),
-                            settings.isha_interval
+                            settings.isha_interval,
+                            lang.get("time.minutes_short")
                         ),
                         lang.get("menu.back"),
                     ];
@@ -297,7 +299,7 @@ pub fn config_menu(settings: &mut Settings) {
                                 match parse_f64(&raw) {
                                     Ok(v) if (0.0..=25.0).contains(&v) => {
                                         settings.fajr_angle = v;
-                                        save_settings(settings, None);
+                                        save_settings(settings, override_path);
                                     }
                                     _ => println!("{}", lang.get("messages.invalid_value")),
                                 }
@@ -312,7 +314,7 @@ pub fn config_menu(settings: &mut Settings) {
                                 match parse_f64(&raw) {
                                     Ok(v) if (0.0..=25.0).contains(&v) => {
                                         settings.isha_angle = v;
-                                        save_settings(settings, None);
+                                        save_settings(settings, override_path);
                                     }
                                     _ => println!("{}", lang.get("messages.invalid_value")),
                                 }
@@ -327,7 +329,7 @@ pub fn config_menu(settings: &mut Settings) {
                                 match parse_f64(&raw) {
                                     Ok(v) if (0.0..=10.0).contains(&v) => {
                                         settings.maghrib_angle = v;
-                                        save_settings(settings, None);
+                                        save_settings(settings, override_path);
                                     }
                                     _ => println!("{}", lang.get("messages.invalid_value")),
                                 }
@@ -342,7 +344,7 @@ pub fn config_menu(settings: &mut Settings) {
                                 match raw.trim().parse::<i64>() {
                                     Ok(v) if (0..=180).contains(&v) => {
                                         settings.isha_interval = v;
-                                        save_settings(settings, None);
+                                        save_settings(settings, override_path);
                                     }
                                     _ => println!("{}", lang.get("messages.invalid_value")),
                                 }
@@ -360,7 +362,7 @@ pub fn config_menu(settings: &mut Settings) {
                     .unwrap_or(0);
                 if let Some(i) = select(&lang.get("menu.time_format"), &items, cur) {
                     settings.time_format = items[i].clone();
-                    save_settings(settings, None);
+                    save_settings(settings, override_path);
                 }
             }
             10 => {
@@ -381,10 +383,10 @@ pub fn config_menu(settings: &mut Settings) {
                             let today = now_in(settings).date_naive();
                             let labels: Vec<String> = CALENDARS
                                 .iter()
-                                .map(|(v, l)| {
+                                .map(|(v, key)| {
                                     let mut trial = settings.clone();
                                     trial.calendar = (*v).to_string();
-                                    format!("{} — {}", l, fmt_date(&trial, today))
+                                    format!("{} — {}", lang.get(key), fmt_date(&trial, today))
                                 })
                                 .collect();
                             let cur = CALENDARS
@@ -393,7 +395,7 @@ pub fn config_menu(settings: &mut Settings) {
                                 .unwrap_or(0);
                             if let Some(i) = select(&lang.get("menu.calendar"), &labels, cur) {
                                 settings.calendar = CALENDARS[i].0.to_string();
-                                save_settings(settings, None);
+                                save_settings(settings, override_path);
                             }
                         }
                         Some(1) => {
@@ -420,7 +422,7 @@ pub fn config_menu(settings: &mut Settings) {
                                 .unwrap_or(0);
                             if let Some(i) = select(&lang.get("menu.date_format"), &labels, cur) {
                                 settings.date_format = DATE_FORMATS[i].0.to_string();
-                                save_settings(settings, None);
+                                save_settings(settings, override_path);
                             }
                         }
                         _ => break,
@@ -451,7 +453,7 @@ pub fn config_menu(settings: &mut Settings) {
                         .map(|(_, k)| *k)
                         .collect::<Vec<_>>()
                         .join(",");
-                    save_settings(settings, None);
+                    save_settings(settings, override_path);
                 }
             }
             _ => break,

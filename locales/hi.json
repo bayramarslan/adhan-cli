@@ -34,7 +34,10 @@
     "fmt_unpadded": "शून्य रहित",
     "fmt_long": "लंबा",
     "fmt_long_abbrev": "लंबा संक्षिप्त",
-    "fmt_iso": "ISO"
+    "fmt_iso": "ISO",
+    "cal_gregorian": "ग्रेगोरियन",
+    "cal_hijri": "हिजरी (उम्म अल-कुरा)",
+    "cal_hijri_tabular": "हिजरी (सारणीबद्ध)"
   },
   "prayers": {
     "fajr": "फ़ज्र",
@@ -87,7 +90,8 @@
     "seconds_left": "{} से. में",
     "minutes_left": "{} मि. में",
     "hours_left": "{} घं. में",
-    "hours_minutes_left": "{} घं. {} मि. में"
+    "hours_minutes_left": "{} घं. {} मि. में",
+    "minutes_short": "मि."
   },
   "methods": {
     "muslim_world_league": "मुस्लिम वर्ल्ड लीग",
@@ -102,7 +106,7 @@
     "singapore": "सिंगापुर",
     "tehran": "तेहरान",
     "turkey": "तुर्की",
-    "other": "अन्य"
+    "other": "कस्टम"
   },
   "madhabs": {
     "shafi": "शाफ़ी ×1",

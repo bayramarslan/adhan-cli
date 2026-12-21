@@ -34,7 +34,10 @@
     "fmt_unpadded": "Sin ceros",
     "fmt_long": "Largo",
     "fmt_long_abbrev": "Largo abrev.",
-    "fmt_iso": "ISO"
+    "fmt_iso": "ISO",
+    "cal_gregorian": "Gregoriano",
+    "cal_hijri": "Hégira (Umm al-Qura)",
+    "cal_hijri_tabular": "Hégira (Tabular)"
   },
   "prayers": {
     "fajr": "Fajr",
@@ -87,7 +90,8 @@
     "seconds_left": "en {} s",
     "minutes_left": "en {} min",
     "hours_left": "en {} h",
-    "hours_minutes_left": "en {} h {} min"
+    "hours_minutes_left": "en {} h {} min",
+    "minutes_short": "min"
   },
   "methods": {
     "muslim_world_league": "Muslim World League",
@@ -102,7 +106,7 @@
     "singapore": "Singapore",
     "tehran": "Tehran",
     "turkey": "Turkey",
-    "other": "Otro"
+    "other": "Personalizado"
   },
   "madhabs": {
     "shafi": "Shafi'i ×1",
