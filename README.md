@@ -52,62 +52,35 @@ cd adhan-cli
 
 ## Usage
 
-```text
-🕌 Adhan CLI - Prayer Times
+Run `adhan-cli --help` for the complete, always up-to-date flag list.
+The most useful ones:
 
-Usage: adhan-cli [OPTIONS]
+**Viewing**
+- `-t`/`--times` — all prayer times today (next prayer only by default)
+- `-w`/`--watch` — re-render every `--watch-interval` seconds (default 30)
+- `--days N`, `--from`/`--to` — multi-day tables
+- `--format text|json|csv|ics`, `--output FILE`, `--save`, `--no-color`, `--ascii`
 
-Options:
-  -c, --config                     Open the settings menu
-  -t, --times                      Show all prayer times
-      --config-file <FILE>         Use a different settings file
-      --lat <LAT>                  Override latitude for this run (not saved)
-      --lon <LON>                  Override longitude for this run (not saved)
-  -m, --method <METHOD>            Override calculation method for this run (not saved)
-  -z, --timezone <TZ>              Override timezone (IANA name) for this run (not saved)
-  -M, --madhab <MADHAB>            Override madhab (SHAFI/HANAFI) for this run (not saved)
-  -l, --lang <LANG>                Override language for this run (not saved)
-      --days <N>                   Show a table of the next N days (1-366)
-      --from <DATE>                Range start date (YYYY-MM-DD, inclusive), for --days style tables
-      --to <DATE>                  Range end date (YYYY-MM-DD, inclusive)
-      --format <FORMAT>            Output format(s), comma-separated or repeated (text/json/csv/ics) [possible values: text, json, csv, ics]
-      --high-latitude-rule <RULE>  Override high latitude rule for this run (not saved)
-      --rounding <ROUNDING>        Override rounding (preset/nearest/up) for this run (not saved)
-      --shafaq <SHAFAQ>            Override shafaq (general/ahmer/abyad) for this run (not saved)
-      --time-format <FMT>          Override time format (24h/12h) for this run (not saved)
-      --calendar <CAL>             Override calendar (gregorian/hijri/hijri_tabular) for this run (not saved)
-      --date-format <FMT>          Override date format (short/unpadded/long/long_abbrev/iso) for this run (not saved)
-      --prayers <LIST>             Override tracked prayers (comma-separated keys) for this run (not saved)
-      --output-dir <DIR>           Override output directory for --save (not saved)
-      --icon-style <STYLE>         Override icon style (emoji/nerd/none) for this run (not saved)
-      --adjust-fajr <MIN>          Prayer adjustments in minutes (not saved)
-      --adjust-sunrise <MIN>       
-      --adjust-dhuhr <MIN>         
-      --adjust-asr <MIN>           
-      --adjust-maghrib <MIN>       
-      --adjust-isha <MIN>          
-      --fajr-angle <DEG>           Custom angles for the OTHER method (not saved)
-      --isha-angle <DEG>           
-      --maghrib-angle <DEG>        
-      --isha-interval <MIN>        Custom Isha interval in minutes for the OTHER method (not saved)
-  -q, --qibla                      Print Qibla direction in degrees for the location and exit
-      --methods                    List calculation methods and exit
-      --show-config                Print effective settings as JSON and exit
-      --check-update               Check for a newer release and exit
-  -u, --update                     Check for a newer release and apply it, then exit
-      --save-config                Write the effective settings (overrides included) to the config file and exit
-      --config-path                Print the settings file path and exit
-      --city <CITY>                Geocode a city name for this run, e.g. --city London --country UK
-      --country <COUNTRY>          Country filter for --city (ISO code or English name)
-      --no-color                   Disable colored output
-      --ascii                      Strip emojis/symbols from text output
-      --save                       Save output to the configured output directory with an auto-generated filename
-  -w, --watch                  Watch mode: re-render periodically (cannot be combined with --output/--save)
-      --watch-interval <SECS>      Watch refresh interval in seconds (1-3600) [default: 30]
-      --output <FILE>              Save the output to a file instead of printing it
-      --completion <SHELL>         Print shell completion script to stdout and exit [possible values: bash, elvish, fish, powershell, zsh]
-  -v, --version                    Print version and exit
-  -h, --help                       Print help
+**One-off overrides (never saved unless `--save-config`)**
+- `--lat`, `--lon`, `--city`, `--country`, `--timezone`
+- `-m`/`--method`, `-M`/`--madhab`, `--high-latitude-rule`, `--rounding`, `--shafaq`
+- `--time-format`, `--calendar`, `--date-format`, `--prayers`, `--icon-style`
+- `--adjust-fajr`, `--adjust-sunrise`, `--adjust-dhuhr`, `--adjust-asr`, `--adjust-maghrib`, `--adjust-isha`, `--fajr-angle`, `--isha-angle`, `--maghrib-angle`, `--isha-interval`
+
+**Settings files and profiles**
+- `-c`/`--config` — interactive settings menu
+- `--config-file FILE`, `--config-path`, `--show-config`, `--save-config`
+- `--load`/`--profile NAME`, `--save-profile NAME`, `--list-profiles`, `--delete-profile NAME`, `--set-default-profile NAME`, `--profiles-path`
+
+**Info and maintenance**
+- `-q`/`--qibla`, `--methods`, `--completion SHELL`
+- `--check-update`, `-u`/`--update`, `-v`/`--version`
+
+```bash
+adhan-cli -t
+adhan-cli --city London --country UK -t --format json
+adhan-cli --load ev -w --watch-interval 60
+adhan-cli --lat 41.0 --lon 29.0 --adjust-fajr 5 --save-profile home
 ```
 
 - `adhan-cli` — next prayer and remaining time
@@ -120,7 +93,7 @@ Options:
   manual selection from the built-in IANA list), calculation
   method, madhab (Shafi/Hanafi), high-latitude rule, rounding,
   prayer adjustments, custom angles (Other method), tracked
-  prayers, output directory, 12h/24h time format, and combined
+  prayers, 12h/24h time format, and combined
   Date/Calendar (Gregorian, Hijri Umm al-Qura or Hijri Tabular;
   short/unpadded/long/long-abbrev/iso formats). After a manual
   region change the timezone is updated only when the system
