@@ -14,11 +14,14 @@ case "${1:-}" in
     -d|--debug )
         cargo build
         ;;
+    -f|--fast )
+        cargo build --profile release-fast
+        ;;
     -t|--test )
-        cargo test --release
+        cargo test
         ;;
     * )
-        echo "Usage: $0 [-d|--debug] [-t|--test]" >&2
+        echo "Usage: $0 [-d|--debug] [-f|--fast] [-t|--test]" >&2
         exit 2
         ;;
 esac
