@@ -1,5 +1,25 @@
 use super::*;
 
+/// Display width in terminal cells, summed per grapheme cluster.
+///
+/// Plain `UnicodeWidthStr::width` counts spacing combining marks
+/// (category Mc, common in Indic scripts like Bengali/Devanagari) as a
+/// full cell on top of their base letter, while terminals render the
+/// whole cluster in one cell — so ':' alignment drifts in those
+/// languages. Taking the widest char per cluster matches terminals.
+pub(super) fn display_width(s: &str) -> usize {
+    use unicode_segmentation::UnicodeSegmentation;
+    use unicode_width::UnicodeWidthChar;
+    s.graphemes(true)
+        .map(|g| {
+            g.chars()
+                .map(|c| UnicodeWidthChar::width(c).unwrap_or(0))
+                .max()
+                .unwrap_or(0)
+        })
+        .sum()
+}
+
 pub(super) fn adj_value(settings: &Settings, key: &str) -> i64 {
     let a = &settings.adjustments;
     match key {
@@ -157,17 +177,17 @@ pub fn render_next_prayer(settings: &Settings, lang: &LangData, format: OutputFo
     ]
     .into_iter()
     .flatten()
-    .map(unicode_width::UnicodeWidthStr::width)
+    .map(|s| display_width(s))
     .max()
     .unwrap_or(0);
-    let pad = |name: &str| " ".repeat(width - unicode_width::UnicodeWidthStr::width(name));
+    let pad = |name: &str| " ".repeat(width - display_width(name));
     let clock_label = lang.get("messages.time_label");
     writeln!(
         out,
         "⏳️ {}{} : {}",
         clock_label,
         " ".repeat(
-            width.saturating_sub(unicode_width::UnicodeWidthStr::width(clock_label.as_str()))
+            width.saturating_sub(display_width(&clock_label))
         ),
         fmt_time(settings, &now)
     )
@@ -244,7 +264,7 @@ pub fn render_prayer_times(settings: &Settings, lang: &LangData, color: bool) ->
         .collect();
     let width = rows
         .iter()
-        .map(|(name, _)| unicode_width::UnicodeWidthStr::width(name.as_str()))
+        .map(|(name, _)| display_width(name))
         .max()
         .unwrap_or(0);
     writeln!(out, "📍️ {}", settings.region.district).unwrap();
@@ -256,12 +276,12 @@ pub fn render_prayer_times(settings: &Settings, lang: &LangData, color: bool) ->
     )
     .unwrap();
     writeln!(out, "{header}").unwrap();
-    // Rule spans the longest rendered row: one leading space + widest
-    // name + " : " + time (5) + the current-period marker suffix,
+    // Rule spans the longest rendered row plus one: one leading space +
+    // widest name + " : " + time (5) + the current-period marker suffix,
     // whose width depends on the icon style (emoji / nerd glyph +
-    // trailing space / "<").
+    // trailing space / "<"), and one extra dash.
     let marker_suffix = format!(" {}", marker_for_style(&settings.icon_style));
-    let rule_len = width + 7 + unicode_width::UnicodeWidthStr::width(marker_suffix.as_str());
+    let rule_len = width + 8 + display_width(&marker_suffix);
     writeln!(out, "{}", "-".repeat(rule_len)).unwrap();
     // The period currently in progress is marked only when the latest
     // elapsed prayer is itself in the tracked-prayers list.
@@ -269,7 +289,7 @@ pub fn render_prayer_times(settings: &Settings, lang: &LangData, color: bool) ->
         .and_then(|prayer| day.0.iter().position(|(tracked, _)| *tracked == prayer));
     let mut marked = false;
     for (i, (name, local)) in rows.iter().enumerate() {
-        let pad = " ".repeat(width - unicode_width::UnicodeWidthStr::width(name.as_str()));
+        let pad = " ".repeat(width - display_width(name));
         let style = active_style(settings);
         let marker = if Some(i) == current {
             match (color, &style) {
@@ -305,7 +325,7 @@ pub fn render_prayer_times(settings: &Settings, lang: &LangData, color: bool) ->
         writeln!(out).unwrap();
         let d = Duration::seconds((at - now).num_seconds());
         let name = lang.get(&format!("prayers.{}", prayer_key(prayer)));
-        let pad = " ".repeat(width - unicode_width::UnicodeWidthStr::width(name.as_str()));
+        let pad = " ".repeat(width - display_width(&name));
         writeln!(
             out,
             " {name}{pad} : {} ⏰️ {}",
@@ -390,6 +410,46 @@ mod format_tests {
             3 * s.prayers.split(',').count()
         );
         assert!(ics.trim_end().ends_with("END:VCALENDAR"));
+    }
+
+    #[test]
+    fn display_width_counts_clusters_not_combining_marks() {
+        // Bengali: spacing marks (Mc) must not add a cell beyond their
+        // base letter, or ':' alignment drifts in Indic languages.
+        assert_eq!(display_width("সূর্যোদয়"), 4);
+        assert_eq!(display_width("মাগরিব"), 4);
+        assert_eq!(display_width("ফজর"), 3);
+        // CJK chars stay double-width.
+        assert_eq!(display_width("日の出"), 6);
+        assert_eq!(display_width("Sunrise"), 7);
+    }
+
+    #[test]
+    fn json_table_keys_in_chronological_order() {
+        let s = test_settings();
+        let lang = crate::language::load_language_with_style("en", "emoji").unwrap();
+        let start = chrono::NaiveDate::from_ymd_opt(2026, 12, 22).unwrap();
+        let text = build_table_range(&s, &lang, start, start, OutputFormat::Json).unwrap();
+        let keys = [
+            "\"index\"",
+            "\"fajr\"",
+            "\"sunrise\"",
+            "\"dhuhr\"",
+            "\"asr\"",
+            "\"maghrib\"",
+            "\"isha\"",
+            "\"qiyam\"",
+            "\"date\"",
+        ];
+        // Only vakitler in the tracked subset appear; check their order.
+        let positions: Vec<usize> = keys
+            .iter()
+            .filter_map(|k| text.find(k))
+            .collect();
+        assert!(
+            positions.windows(2).all(|w| w[0] < w[1]),
+            "keys out of order in: {text}"
+        );
     }
 
     #[test]

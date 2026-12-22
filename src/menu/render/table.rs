@@ -65,15 +65,17 @@ pub(crate) fn build_table_range(
                 row.push_str(&format!(",{}", date.format("%Y-%m-%d")));
                 csv_rows.push(row);
             } else {
+                // Key order: index, prayers (chronological), date, hijri_date.
+                // Requires serde_json's preserve_order feature.
                 let mut obj = serde_json::Map::new();
                 obj.insert("index".into(), serde_json::json!(offset + 1));
+                for ((prayer, _), t) in day.0.iter().zip(&times) {
+                    obj.insert(prayer_key(*prayer).into(), serde_json::json!(t.clone()));
+                }
                 obj.insert(
                     "date".into(),
                     serde_json::json!(date.format("%Y-%m-%d").to_string()),
                 );
-                for ((prayer, _), t) in day.0.iter().zip(&times) {
-                    obj.insert(prayer_key(*prayer).into(), serde_json::json!(t));
-                }
                 if settings.calendar != "gregorian" {
                     obj.insert(
                         "hijri_date".into(),
@@ -120,7 +122,7 @@ pub(crate) fn build_table_range(
         .map(|c| {
             std::iter::once(header[c].as_str())
                 .chain(rows.iter().map(|r| r[c].as_str()))
-                .map(unicode_width::UnicodeWidthStr::width)
+                .map(|s| display_width(s))
                 .max()
                 .unwrap_or(0)
         })
@@ -133,7 +135,7 @@ pub(crate) fn build_table_range(
                 format!(
                     "{}{}",
                     cell,
-                    " ".repeat(widths[c] - unicode_width::UnicodeWidthStr::width(cell.as_str()))
+                    " ".repeat(widths[c] - display_width(&cell))
                 )
             })
             .collect::<Vec<_>>()
