@@ -154,7 +154,7 @@ $ adhan-cli -t
 📍 İstanbul
 📅 14.12.2026 17:41
 🕌 Prayer Times
-------------------
+-------------------
  Fajr    : 06:43
  Sunrise : 08:15
  Dhuhr   : 13:05
