@@ -11,6 +11,8 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR/.."
+# shellcheck source=utils.sh
+source "$SCRIPT_DIR/utils.sh"
 
 DRY_RUN=0
 case "${1:-}" in
@@ -19,7 +21,7 @@ case "${1:-}" in
     *) echo "Usage: $0 [--dry-run]" >&2; exit 2 ;;
 esac
 
-CURRENT="$(sed -n 's/^version = "\([^"]*\)".*/\1/p' Cargo.toml | head -n1)"
+CURRENT="$(cargo_version)"
 LAST_BUMP="$(git log -1 --pretty=%H --grep='^chore(release): bump version to ' 2>/dev/null || true)"
 LAST_TAG="$(git describe --tags --abbrev=0 --match 'v[0-9]*.[0-9]*.[0-9]*' 2>/dev/null || true)"
 if [[ -n "$LAST_BUMP" ]]; then
@@ -66,6 +68,15 @@ if [[ "$DRY_RUN" == "1" ]]; then
     exit 0
 fi
 
+if ! git diff --quiet || ! git diff --cached --quiet || [[ -n "$(git ls-files --others --exclude-standard)" ]]; then
+    echo "Error: bump-version.sh requires a clean working tree (it commits Cargo.toml + Cargo.lock)." >&2
+    exit 1
+fi
+
 perl -pi -e "BEGIN {\$done = 0} if (!\$done && s/^version = \"[^\"]*\"/version = \"$NEW\"/) { \$done = 1 }" Cargo.toml
 cargo update --workspace
-echo "Bumped to $NEW"
+# Commit with the exact message LAST_BUMP greps for above, so the next run
+# bases its range on this commit instead of the last tag.
+git add Cargo.toml Cargo.lock
+git commit --quiet -m "chore(release): bump version to $NEW"
+echo "Bumped to $NEW and committed (push with: git push)"
