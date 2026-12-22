@@ -53,7 +53,8 @@ jobs:
         run: |
           TAG="${{ inputs.tag || github.ref_name }}"
           VERSION="${TAG#v}"
-          CARGO_VERSION="$(sed -n 's/^version = "\([^"]*\)".*/\1/p' Cargo.toml | head -n1)"
+          source scripts/utils.sh
+          CARGO_VERSION="$(cargo_version)"
           if [ "$CARGO_VERSION" != "$VERSION" ]; then
             echo "::error::Tag $TAG does not match Cargo.toml version $CARGO_VERSION — refusing to build a mislabeled release."
             exit 1
