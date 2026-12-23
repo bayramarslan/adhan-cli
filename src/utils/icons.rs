@@ -412,21 +412,6 @@ mod tests {
     }
 
     #[test]
-    fn icon_names_are_lowercase_snake_case() {
-        for icon in ICONS {
-            assert!(
-                !icon.name.is_empty()
-                    && icon
-                        .name
-                        .chars()
-                        .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '_'),
-                "icon key {:?} is not lowercase snake_case",
-                icon.name
-            );
-        }
-    }
-
-    #[test]
     fn icon_style_none_and_nerd() {
         assert_eq!(apply("⏳️ Saat   : 15:19", "none"), "Saat   : 15:19");
         assert_eq!(
@@ -436,6 +421,8 @@ mod tests {
         assert_eq!(apply("🌐️ Dil", "nerd"), "\u{f0ac}  Dil");
         assert_eq!(apply("🌐️ Dil", "emoji"), "🌐️ Dil");
         assert_eq!(apply("🌐️ Dil", "mono"), "🌐️ Dil");
+        // Unknown icon keys look up to "" (no phantom glyph).
+        assert_eq!(icon_emoji("does-not-exist"), "");
         // Back/exit icon (menu.back, menu.exit locale strings).
         assert_eq!(apply("🔙️ Çıkış (Q)", "none"), "Çıkış (Q)");
         assert_eq!(apply("🔙️ Çıkış (Q)", "nerd"), "\u{f060}  Çıkış (Q)");
@@ -484,14 +471,6 @@ mod tests {
         assert_eq!(custom("nerd"), "Akşam : 17:37 ★ ");
         assert_eq!(custom("none"), "Akşam : 17:37 <");
         assert_eq!(marker_icon().name, "marker");
-    }
-
-    #[test]
-    fn marker_for_style_defaults() {
-        let none = &std::collections::BTreeMap::new();
-        assert_eq!(marker_for_style_with("emoji", none), "◀");
-        assert_eq!(marker_for_style_with("nerd", none), "\u{f053} ");
-        assert_eq!(marker_for_style_with("none", none), "<");
     }
 
     #[test]

@@ -358,13 +358,6 @@ mod tests {
     }
 
     #[test]
-    fn turkish_case_folding() {
-        // İ (dotted capital I) -> i, I (dotless capital I) -> ı.
-        assert_eq!(mid_sentence("İleri değer", "tr"), "ileri değer");
-        assert_eq!(mid_sentence("Iğdır değer", "tr"), "ığdır değer");
-    }
-
-    #[test]
     fn nearest_xterm256_matches() {
         assert_eq!(super::nearest_xterm256(255, 0, 0), 196);
         assert_eq!(super::nearest_xterm256(0, 0, 0), 16);
@@ -377,5 +370,8 @@ mod tests {
         // German nouns stay capitalized mid-sentence.
         assert_eq!(mid_sentence("Wert eingeben", "de"), "Wert eingeben");
         assert_eq!(mid_sentence("", "tr"), "");
+        // Turkish dotted/dotless I: İ -> i, I -> ı.
+        assert_eq!(mid_sentence("İleri değer", "tr"), "ileri değer");
+        assert_eq!(mid_sentence("Iğdır değer", "tr"), "ığdır değer");
     }
 }

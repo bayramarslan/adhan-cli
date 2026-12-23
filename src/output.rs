@@ -101,6 +101,8 @@ mod tests {
     #[test]
     fn ascii_filter_strips_symbols_keeps_text() {
         assert_eq!(ascii_filter("🌇 Akşam ◀ ⏰️ 17:43"), " Akşam   17:43");
+        assert_eq!(ascii_filter(""), "");
+        assert_eq!(ascii_filter("plain ASCII 123 :"), "plain ASCII 123 :");
     }
     #[test]
     fn indent_value_parsing() {
