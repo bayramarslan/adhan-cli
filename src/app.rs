@@ -61,7 +61,11 @@ pub fn run() {
     if args.qibla {
         print_qibla(&settings, &lang);
     } else if args.config {
+        // Reload from file so one-off CLI overrides are not persisted
+        // by menu saves — but presentation overrides (language, icon
+        // style) must carry over, or the menu ignores --icon-style.
         let mut menu_settings = load_settings(effective_path.as_ref());
+        carry_presentation_overrides(&mut menu_settings, &settings);
         config_menu(&mut menu_settings, effective_path.as_ref());
     } else if args.watch {
         run_watch(&args, &settings, &lang, range, &formats);
@@ -256,6 +260,15 @@ fn set_default_profile_cmd(args: &Args) -> bool {
         return true;
     }
     false
+}
+
+/// Copy presentation overrides (language, icon style) from the
+/// in-memory settings into freshly loaded menu settings, so
+/// `--config --icon-style nerd` styles the menu while other one-off
+/// overrides remain unpersisted.
+fn carry_presentation_overrides(target: &mut settings::Settings, source: &settings::Settings) {
+    target.language = source.language.clone();
+    target.icon_style = source.icon_style.clone();
 }
 
 /// CLI overrides, applied in memory only (never saved). Latitude/
@@ -565,5 +578,33 @@ fn run_once(
             }
             print!("{text}");
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn config_menu_inherits_presentation_overrides_only() {
+        // File settings as loaded fresh for the menu.
+        let mut target = settings::Settings {
+            language: "en".into(),
+            icon_style: "emoji".into(),
+            method: "MWL".into(),
+            ..Default::default()
+        };
+        // In-memory settings after CLI overrides.
+        let mut source = target.clone();
+        source.language = "bn".into();
+        source.icon_style = "nerd".into();
+        source.method = "ISNA".into();
+
+        carry_presentation_overrides(&mut target, &source);
+
+        assert_eq!(target.language, "bn");
+        assert_eq!(target.icon_style, "nerd");
+        // Non-presentation overrides must not leak into menu saves.
+        assert_eq!(target.method, "MWL");
     }
 }
