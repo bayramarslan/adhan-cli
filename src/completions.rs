@@ -148,7 +148,7 @@ pub(crate) fn refresh_shell_completions() {
 
 /// Split a `default_args` string into CLI tokens, respecting single
 /// quotes, double quotes, and backslash escapes.
-fn split_default_args(input: &str) -> Vec<String> {
+pub(crate) fn split_default_args(input: &str) -> Vec<String> {
     let mut tokens = Vec::new();
     let mut current = String::new();
     let mut in_token = false;

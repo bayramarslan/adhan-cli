@@ -23,9 +23,10 @@ pub fn run() {
     }
     let mut settings = load_settings(effective_path.as_ref());
     settings::ensure_icons_file();
+    let before = settings.clone();
     // One-off overrides: applied in memory only, never saved.
     apply_overrides(&args, &mut settings);
-    if save_or_show_cmd(&args, &settings, &effective_path) {
+    if save_or_show_cmd(&args, &mut settings, &before, &effective_path) {
         return;
     }
     let lang = match language::load_language_with_style(&settings.language, &settings.icon_style) {
@@ -387,11 +388,104 @@ fn apply_overrides(args: &Args, settings: &mut settings::Settings) {
     }
 }
 
+/// Drop `default_args` tokens for options that are also present on the
+/// (merged) command line. Priority is CLI > default_args > settings
+/// file; when saving, the effective value lands in the settings file,
+/// so a stale default_args copy would otherwise re-override it on the
+/// next run. Non-settings flags (e.g. `-t`) are left untouched.
+fn prune_overridden_default_args(settings: &mut settings::Settings, before: &settings::Settings) {
+    // Field -> flag names (`_` -> `-` covers most; extras are aliases/shorts).
+    let extras = |key: &str| match key {
+        "language" => vec!["lang", "l"],
+        "method" => vec!["method", "m"],
+        "timezone" => vec!["timezone", "z"],
+        "madhab" => vec!["madhab", "M"],
+        "icon_style" => vec!["icon-style", "icon"],
+        "region" => vec!["lat", "lon", "city", "country", "timezone", "z"],
+        "adjustments" => vec![
+            "adjust-fajr",
+            "adjust-sunrise",
+            "adjust-dhuhr",
+            "adjust-asr",
+            "adjust-maghrib",
+            "adjust-isha",
+        ],
+        _ => vec![],
+    };
+    let (old, new) = (
+        serde_json::to_value(before).unwrap(),
+        serde_json::to_value(&*settings).unwrap(),
+    );
+    let mut overridden: Vec<String> = Vec::new();
+    for (key, new_val) in new.as_object().unwrap() {
+        if old.get(key) != Some(new_val) {
+            overridden.push(key.replace('_', "-"));
+            overridden.extend(extras(key).iter().map(|s| s.to_string()));
+        }
+    }
+    if overridden.is_empty() {
+        return;
+    }
+    let mut tokens = crate::completions::split_default_args(&settings.default_args)
+        .into_iter()
+        .peekable();
+    let mut out = Vec::new();
+    while let Some(tok) = tokens.next() {
+        let long = tok
+            .strip_prefix("--")
+            .map(|n| n.split('=').next().unwrap().to_string());
+        let short = tok
+            .strip_prefix('-')
+            .filter(|b| !long.is_some() && !b.is_empty());
+        if long
+            .as_deref()
+            .is_some_and(|n| overridden.iter().any(|o| o == n))
+        {
+            if !tok.contains('=') {
+                tokens.next();
+            }
+        } else if let Some(pos) = short.and_then(|b| {
+            b.char_indices().find(|&(_, c)| {
+                overridden
+                    .iter()
+                    .any(|o| o.len() == 1 && o.as_bytes()[0] == c as u8)
+            })
+        }) {
+            if pos.0 > 0 {
+                out.push(format!("-{}", &short.unwrap()[..pos.0]));
+            }
+            if pos.0 + pos.1.len_utf8() == short.unwrap().len() {
+                tokens.next();
+            }
+        } else {
+            out.push(tok);
+        }
+    }
+    settings.default_args = out
+        .iter()
+        .map(|t| {
+            if t.is_empty()
+                || t.chars()
+                    .any(|c| c.is_whitespace() || c == '"' || c == '\\')
+            {
+                format!("\"{}\"", t.replace('\\', "\\\\").replace('"', "\\\""))
+            } else {
+                t.clone()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ");
+}
+
 fn save_or_show_cmd(
     args: &Args,
-    settings: &settings::Settings,
+    settings: &mut settings::Settings,
+    before: &settings::Settings,
     effective_path: &Option<PathBuf>,
 ) -> bool {
+    if args.save_config || args.save_profile.is_some() {
+        prune_overridden_default_args(settings, before);
+    }
     if let Some(name) = &args.save_profile {
         let Some(path) = settings::profile_path(name) else {
             eprintln!("Invalid profile name: {name}");
