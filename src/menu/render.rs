@@ -62,18 +62,10 @@ pub enum OutputFormat {
     Ics,
 }
 
-/// Emoji representing each prayer (used in the next-prayer view).
+/// Emoji representing each prayer (used in the next-prayer view),
+/// looked up by key from the shared ICONS list.
 fn prayer_emoji(prayer: salah::prelude::Prayer) -> &'static str {
-    use salah::prelude::Prayer::*;
-    match prayer {
-        Fajr | FajrTomorrow => "🌙️",
-        Sunrise => "🌅️",
-        Dhuhr => "☀️",
-        Asr => "⛅️",
-        Maghrib => "🌇️",
-        Isha => "🌃️",
-        Qiyam => "🌌️",
-    }
+    icon_emoji(prayer_key(prayer))
 }
 
 pub fn render_next_prayer(settings: &Settings, lang: &LangData, format: OutputFormat) -> String {
@@ -177,14 +169,15 @@ pub fn render_next_prayer(settings: &Settings, lang: &LangData, format: OutputFo
     ]
     .into_iter()
     .flatten()
-    .map(|s| display_width(s))
+    .map(display_width)
     .max()
     .unwrap_or(0);
     let pad = |name: &str| " ".repeat(width - display_width(name));
     let clock_label = lang.get("messages.time_label");
     writeln!(
         out,
-        "⏳️ {}{} : {}",
+        "{} {}{} : {}",
+        icon_emoji("hourglass"),
         clock_label,
         " ".repeat(
             width.saturating_sub(display_width(&clock_label))
@@ -211,11 +204,12 @@ pub fn render_next_prayer(settings: &Settings, lang: &LangData, format: OutputFo
     let d = Duration::seconds((next_at - now).num_seconds());
     writeln!(
         out,
-        "{} {}{} : {} ⏰️ {}",
+        "{} {}{} : {} {} {}",
         prayer_emoji(next_prayer),
         next_name,
         pad(&next_name),
         fmt_time(settings, &next_at),
+        icon_emoji("alarm"),
         format_time_delta(d.to_std().unwrap_or_default(), lang)
     )
     .unwrap();
@@ -267,10 +261,11 @@ pub fn render_prayer_times(settings: &Settings, lang: &LangData, color: bool) ->
         .map(|(name, _)| display_width(name))
         .max()
         .unwrap_or(0);
-    writeln!(out, "📍️ {}", settings.region.district).unwrap();
+    writeln!(out, "{} {}", icon_emoji("region"), settings.region.district).unwrap();
     writeln!(
         out,
-        "📅️ {} {}",
+        "{} {} {}",
+        icon_emoji("date_calendar"),
         fmt_date(settings, now.date_naive()),
         fmt_time(settings, &now)
     )
@@ -303,8 +298,9 @@ pub fn render_prayer_times(settings: &Settings, lang: &LangData, color: bool) ->
             let d = Duration::seconds((*local - now).num_seconds());
             writeln!(
                 out,
-                " {name}{pad} : {} ⏰️ {}",
+                " {name}{pad} : {} {} {}",
                 fmt_time(settings, local),
+                icon_emoji("alarm"),
                 format_time_delta(d.to_std().unwrap_or_default(), lang)
             )
             .unwrap();
@@ -328,8 +324,9 @@ pub fn render_prayer_times(settings: &Settings, lang: &LangData, color: bool) ->
         let pad = " ".repeat(width - display_width(&name));
         writeln!(
             out,
-            " {name}{pad} : {} ⏰️ {}",
+            " {name}{pad} : {} {} {}",
             fmt_time(settings, &at),
+            icon_emoji("alarm"),
             format_time_delta(d.to_std().unwrap_or_default(), lang)
         )
         .unwrap();
@@ -426,39 +423,53 @@ mod format_tests {
 
     #[test]
     fn json_table_keys_in_chronological_order() {
+        // Documented output contract: index, tracked prayers in
+        // chronological order, then date. Assert on the parsed
+        // object's key sequence (preserve_order), not raw text.
         let s = test_settings();
         let lang = crate::language::load_language_with_style("en", "emoji").unwrap();
         let start = chrono::NaiveDate::from_ymd_opt(2026, 12, 22).unwrap();
         let text = build_table_range(&s, &lang, start, start, OutputFormat::Json).unwrap();
-        let keys = [
-            "\"index\"",
-            "\"fajr\"",
-            "\"sunrise\"",
-            "\"dhuhr\"",
-            "\"asr\"",
-            "\"maghrib\"",
-            "\"isha\"",
-            "\"qiyam\"",
-            "\"date\"",
-        ];
-        // Only vakitler in the tracked subset appear; check their order.
-        let positions: Vec<usize> = keys
-            .iter()
-            .filter_map(|k| text.find(k))
-            .collect();
-        assert!(
-            positions.windows(2).all(|w| w[0] < w[1]),
-            "keys out of order in: {text}"
+        let v: serde_json::Value = serde_json::from_str(&text).unwrap();
+        let row = v.as_array().unwrap()[0].as_object().unwrap();
+        let keys: Vec<&str> = row.keys().map(String::as_str).collect();
+        let mut expected = vec!["index"];
+        expected.extend(crate::prayer::tracked_keys(&s));
+        expected.push("date");
+        if s.calendar != "gregorian" {
+            expected.push("hijri_date");
+        }
+        assert_eq!(keys, expected);
+        assert_eq!(row["index"], serde_json::json!(1));
+        assert_eq!(
+            row["date"],
+            serde_json::json!(start.format("%Y-%m-%d").to_string())
         );
     }
 
     #[test]
-    fn next_prayer_json_shape() {
+    fn next_prayer_json_contract() {
         let s = test_settings();
         let lang = crate::language::load_language_with_style("en", "emoji").unwrap();
         let text = render_next_prayer(&s, &lang, OutputFormat::Json);
         let v: serde_json::Value = serde_json::from_str(&text).unwrap();
-        assert!(v["next"]["time"].as_str().is_some());
-        assert!(v["next"]["remaining_seconds"].as_i64().is_some());
+        assert!(v["now"].as_str().is_some_and(|t| t.len() >= 10));
+        assert_eq!(v["timezone"], serde_json::json!(s.region.timezone));
+        let next = &v["next"];
+        let name = next["name"].as_str().expect("next.name");
+        assert!(
+            crate::prayer::tracked_keys(&s).contains(&name),
+            "next prayer {name} must be a tracked prayer"
+        );
+        assert!(!next["label"].as_str().unwrap_or("").is_empty());
+        assert_eq!(next["emoji"], serde_json::json!(icon_emoji(name)));
+        let time = next["time"].as_str().expect("next.time");
+        assert!(
+            time.len() == 5 && time.as_bytes()[2] == b':',
+            "next.time must be HH:MM, got {time}"
+        );
+        assert!(!next["remaining"].as_str().unwrap_or("").is_empty());
+        let secs = next["remaining_seconds"].as_i64().expect("remaining_seconds");
+        assert!((0..86_400).contains(&secs), "remaining_seconds={secs}");
     }
 }

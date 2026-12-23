@@ -122,7 +122,7 @@ pub(crate) fn build_table_range(
         .map(|c| {
             std::iter::once(header[c].as_str())
                 .chain(rows.iter().map(|r| r[c].as_str()))
-                .map(|s| display_width(s))
+                .map(display_width)
                 .max()
                 .unwrap_or(0)
         })
@@ -135,7 +135,7 @@ pub(crate) fn build_table_range(
                 format!(
                     "{}{}",
                     cell,
-                    " ".repeat(widths[c] - display_width(&cell))
+                    " ".repeat(widths[c] - display_width(cell))
                 )
             })
             .collect::<Vec<_>>()

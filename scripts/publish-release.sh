@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # Publish a new GitHub Release for the current Cargo.toml version via gh CLI.
 #
-# Binaries and SHA-256 checksums are NOT uploaded by this script: creating
-# the vX.Y.Z tag on GitHub triggers .github/workflows/release.yml, which
-# builds every platform asset, generates .sha256 files, and attaches them
-# to the release via softprops/action-gh-release.
+# Binaries are NOT uploaded by this script: creating the vX.Y.Z tag on
+# GitHub triggers .github/workflows/release.yml, which builds every
+# platform asset and attaches them to the release via
+# softprops/action-gh-release. No .sha256 sidecars: checksums come
+# from the API asset digest.
 #
 # Checks before creating the release:
 #   1. Working tree is clean (no staged, unstaged, or untracked files).
-#   2. Local branch has an upstream and no unpushed or unpulled commits.
+#   2. Current branch is 'main' (never publish from develop/feature branches),
+#      has an upstream, and no unpushed or unpulled commits.
 #   3. Cargo.toml version (X.Y.Z) is strictly newer than the latest v*.*.* tag.
 #   4. Tag and GitHub release vX.Y.Z do not already exist.
 #
@@ -143,6 +145,8 @@ fi
 BRANCH="$(git symbolic-ref --quiet --short HEAD || true)"
 if [[ -z "$BRANCH" ]]; then
     fail_or_note "HEAD is detached. Switch to a branch before releasing."
+elif [[ "$BRANCH" != "main" ]]; then
+    fail_or_note "Releases must be published from 'main' (current branch: '$BRANCH'). Merge into main first."
 fi
 
 UPSTREAM=""
@@ -247,7 +251,7 @@ fi
 "${CMD[@]}"
 
 echo
-echo "Release $TAG created. GitHub Actions (.github/workflows/release.yml) will build and attach binaries and .sha256 checksums."
+echo "Release $TAG created. GitHub Actions (.github/workflows/release.yml) will build and attach binaries (checksums via API digest)."
 
 if [[ "$WATCH" == "1" ]]; then
     echo "Waiting for release workflow run to register (polling up to 60s)..."

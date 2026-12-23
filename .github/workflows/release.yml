@@ -75,17 +75,11 @@ jobs:
           mkdir -p dist
           ASSET="adhan-cli-${VERSION}-${{ matrix.asset }}"
           cp "$BIN" "dist/$ASSET"
-          if command -v sha256sum >/dev/null 2>&1; then
-            (cd dist && sha256sum "$ASSET" > "$ASSET.sha256")
-          else
-            (cd dist && shasum -a 256 "$ASSET" > "$ASSET.sha256")
-          fi
           echo "ASSET=$ASSET" >> "$GITHUB_ENV"
           echo "TAG=$TAG" >> "$GITHUB_ENV"
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
-          files: |
-            dist/${{ env.ASSET }}
-            dist/${{ env.ASSET }}.sha256
+          # No .sha256 sidecar files: checksums come from the API asset digest.
+          files: dist/${{ env.ASSET }}
           fail_on_unmatched_files: true

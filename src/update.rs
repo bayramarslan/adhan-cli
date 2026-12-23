@@ -99,7 +99,6 @@ struct Latest {
     url: String,
     page_url: String,
     sha256: Option<String>,
-    sha256_url: Option<String>,
 }
 
 fn parse_sha256_hex(raw: &str) -> Option<String> {
@@ -137,7 +136,6 @@ fn fetch_latest() -> Option<Latest> {
         .to_string();
     let suffix = asset_suffix()?;
     let wanted = format!("adhan-cli-{version}-{suffix}");
-    let wanted_sha = format!("{wanted}.sha256");
     let assets = json.get("assets")?.as_array()?;
     let asset = assets
         .iter()
@@ -147,18 +145,11 @@ fn fetch_latest() -> Option<Latest> {
         .get("digest")
         .and_then(|d| d.as_str())
         .and_then(parse_sha256_hex);
-    let sha256_url = assets
-        .iter()
-        .find(|a| a.get("name").and_then(|n| n.as_str()) == Some(wanted_sha.as_str()))
-        .and_then(|a| a.get("browser_download_url"))
-        .and_then(|u| u.as_str())
-        .map(str::to_string);
     Some(Latest {
         version,
         url,
         page_url,
         sha256,
-        sha256_url,
     })
 }
 
@@ -170,26 +161,14 @@ fn sha256_file_hex(path: &Path) -> Result<String, String> {
 }
 
 fn expected_sha256(latest: &Latest) -> Result<String, String> {
-    if let Some(hex) = &latest.sha256 {
-        return Ok(hex.clone());
-    }
-    let Some(url) = &latest.sha256_url else {
-        return Err(format!(
-            "No SHA-256 checksum published for this release ({})",
+    // GitHub's API exposes each asset's SHA-256 as `digest: sha256:...`;
+    // no .sha256 sidecar files are published anymore.
+    latest.sha256.clone().ok_or_else(|| {
+        format!(
+            "No SHA-256 digest in release API response ({})",
             latest.page_url
-        ));
-    };
-    let resp = crate::utils::http_client()
-        .get(url)
-        .header("User-Agent", "adhan-cli")
-        .timeout(Duration::from_secs(10))
-        .send()
-        .map_err(|e| e.to_string())?;
-    if !resp.status().is_success() {
-        return Err(format!("Checksum download failed: HTTP {}", resp.status()));
-    }
-    let text = resp.text().map_err(|e| e.to_string())?;
-    parse_sha256_hex(&text).ok_or_else(|| "Invalid SHA-256 checksum file".to_string())
+        )
+    })
 }
 
 fn verify_sha256(path: &Path, expected: &str) -> Result<(), String> {
