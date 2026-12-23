@@ -185,6 +185,17 @@ pub const ICONS: &[Icon] = &[
 
 /// The current-prayer marker icon (emitted by the renderers; its
 /// `emoji`/`nerd` values are customizable via `icons.json`).
+/// Built-in emoji for an icon key (e.g. `"fajr"`, `"alarm"`).
+/// Renderers emit this source glyph; `apply_icon_style` later swaps
+/// it for the nerd glyph or a user's `icons.json` override per style.
+pub fn icon_emoji(name: &str) -> &'static str {
+    ICONS
+        .iter()
+        .find(|i| i.name == name)
+        .map(|i| i.emoji)
+        .unwrap_or("")
+}
+
 pub fn marker_icon() -> &'static Icon {
     ICONS
         .iter()

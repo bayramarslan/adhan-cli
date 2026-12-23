@@ -6,7 +6,7 @@ use crate::prayer::{
 use crate::settings::{Settings, parse_hex_color, save_settings};
 use crate::utils::{
     GeoLocation, all_timezones, detect_ip_location, fold_tr, format_time_delta, fuzzy_score_tr,
-    http_client, marker_for_style, resolve_timezone_api, reverse_geocode,
+    http_client, icon_emoji, marker_for_style, resolve_timezone_api, reverse_geocode,
 };
 use chrono::{DateTime, Datelike, Duration, Utc};
 

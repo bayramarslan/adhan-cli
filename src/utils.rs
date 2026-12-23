@@ -98,7 +98,7 @@ mod icons;
 mod search;
 
 pub use geo::{GeoLocation, detect_ip_location, geocode_city, nearest_timezone, reverse_geocode};
-pub use icons::{ICONS, apply_icon_style, marker_for_style};
+pub use icons::{ICONS, apply_icon_style, icon_emoji, marker_for_style};
 pub use search::{fold_tr, fuzzy_score_tr};
 
 #[cfg(test)]

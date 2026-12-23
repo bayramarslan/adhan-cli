@@ -62,18 +62,10 @@ pub enum OutputFormat {
     Ics,
 }
 
-/// Emoji representing each prayer (used in the next-prayer view).
+/// Emoji representing each prayer (used in the next-prayer view),
+/// looked up by key from the shared ICONS list.
 fn prayer_emoji(prayer: salah::prelude::Prayer) -> &'static str {
-    use salah::prelude::Prayer::*;
-    match prayer {
-        Fajr | FajrTomorrow => "🌙️",
-        Sunrise => "🌅️",
-        Dhuhr => "☀️",
-        Asr => "⛅️",
-        Maghrib => "🌇️",
-        Isha => "🌃️",
-        Qiyam => "🌌️",
-    }
+    icon_emoji(prayer_key(prayer))
 }
 
 pub fn render_next_prayer(settings: &Settings, lang: &LangData, format: OutputFormat) -> String {
@@ -177,14 +169,15 @@ pub fn render_next_prayer(settings: &Settings, lang: &LangData, format: OutputFo
     ]
     .into_iter()
     .flatten()
-    .map(|s| display_width(s))
+    .map(display_width)
     .max()
     .unwrap_or(0);
     let pad = |name: &str| " ".repeat(width - display_width(name));
     let clock_label = lang.get("messages.time_label");
     writeln!(
         out,
-        "⏳️ {}{} : {}",
+        "{} {}{} : {}",
+        icon_emoji("hourglass"),
         clock_label,
         " ".repeat(
             width.saturating_sub(display_width(&clock_label))
@@ -211,11 +204,12 @@ pub fn render_next_prayer(settings: &Settings, lang: &LangData, format: OutputFo
     let d = Duration::seconds((next_at - now).num_seconds());
     writeln!(
         out,
-        "{} {}{} : {} ⏰️ {}",
+        "{} {}{} : {} {} {}",
         prayer_emoji(next_prayer),
         next_name,
         pad(&next_name),
         fmt_time(settings, &next_at),
+        icon_emoji("alarm"),
         format_time_delta(d.to_std().unwrap_or_default(), lang)
     )
     .unwrap();
@@ -267,10 +261,11 @@ pub fn render_prayer_times(settings: &Settings, lang: &LangData, color: bool) ->
         .map(|(name, _)| display_width(name))
         .max()
         .unwrap_or(0);
-    writeln!(out, "📍️ {}", settings.region.district).unwrap();
+    writeln!(out, "{} {}", icon_emoji("region"), settings.region.district).unwrap();
     writeln!(
         out,
-        "📅️ {} {}",
+        "{} {} {}",
+        icon_emoji("date_calendar"),
         fmt_date(settings, now.date_naive()),
         fmt_time(settings, &now)
     )
@@ -303,8 +298,9 @@ pub fn render_prayer_times(settings: &Settings, lang: &LangData, color: bool) ->
             let d = Duration::seconds((*local - now).num_seconds());
             writeln!(
                 out,
-                " {name}{pad} : {} ⏰️ {}",
+                " {name}{pad} : {} {} {}",
                 fmt_time(settings, local),
+                icon_emoji("alarm"),
                 format_time_delta(d.to_std().unwrap_or_default(), lang)
             )
             .unwrap();
@@ -328,8 +324,9 @@ pub fn render_prayer_times(settings: &Settings, lang: &LangData, color: bool) ->
         let pad = " ".repeat(width - display_width(&name));
         writeln!(
             out,
-            " {name}{pad} : {} ⏰️ {}",
+            " {name}{pad} : {} {} {}",
             fmt_time(settings, &at),
+            icon_emoji("alarm"),
             format_time_delta(d.to_std().unwrap_or_default(), lang)
         )
         .unwrap();
